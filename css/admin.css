@@ -1,5 +1,5 @@
 /* ==========================================================
-   dead12 — Kostnica (panel admina). Ciemna chłodnia: stal, róż ONA, złoto ON.
+   e12e — Kostnica (panel admina). Ciemna chłodnia: stal, róż ONA, złoto ON.
    ========================================================== */
 :root{
   --bg:#0e0c0f; --s1:#141015; --s2:#1b161d; --s3:#241d26; --line:rgba(239,230,234,.09); --line2:rgba(239,230,234,.16);
@@ -356,3 +356,9 @@ code{font-family:var(--mono);background:var(--s3);padding:1px 6px;border-radius:
   .fld input,.fld select,.fld textarea,.toolbar input{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* e12e — znak tekstowy zamiast logo-obrazka */
+.wm-frak{font-family:'UnifrakturMaguntia','Grenze Gotisch',serif;font-weight:400;line-height:1;letter-spacing:0}
+.login-logo.wm-frak{display:block;text-align:center;font-size:64px;width:auto}
+.side-brand .wm-frak{font-size:34px}
+.slip-wm{display:block;font-family:'UnifrakturMaguntia','Grenze Gotisch',serif;font-size:48px;line-height:1}

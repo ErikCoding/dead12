@@ -2,204 +2,36 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0a0b">
-<title>dead12 — ubrania zza grobu · drop 01</title>
-<meta name="description" content="dead12 — streetwear zza grobu. Drop 01: zip hoodie z gwiazdami i kratą. Przymierz w 3D, wysyłka w 48 h, darmowa dostawa od 300 zł.">
-<link rel="icon" href="assets/img/star-pink.png">
-<link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/main.css">
-<link rel="stylesheet" href="css/shop.css">
-<link rel="stylesheet" href="css/celebrate.css">
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-} }
-</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>e12e</title>
+<meta name="description" content="e12e — drop 01. palm flare jeans, bluzy, koszulki, akcesoria.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/e12e.css">
 </head>
 <body>
 
-<a class="skip" href="#drop">przejdź do produktów</a>
-
-<header class="top" id="top">
-  <a class="brand" href="#" aria-label="dead12 — strona główna"><img src="assets/img/m/logo-dark.webp" alt="dead12" width="168" height="56"></a>
-  <nav class="nav" aria-label="główna">
-    <a href="#drop">drop 01</a><a href="#" data-tryon>przymierzalnia</a><a href="#marka">marka</a><a href="#drop02">drop 02</a>
-  </nav>
-  <button class="cart-btn" id="cartBtn" aria-label="Koszyk">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-    <span class="cb-l">koszyk</span><b id="cartCount">0</b>
-  </button>
+<header class="hd">
+  <a class="wm" href="#/" aria-label="e12e — strona główna">e12e</a>
+  <nav class="hd-nav" id="nav" aria-label="Kategorie"></nav>
+  <div class="hd-r">
+    <form class="hd-search" id="searchForm" role="search"><input id="search" type="search" placeholder="czego szukasz?" aria-label="Szukaj produktów" autocomplete="off"></form>
+    <button type="button" class="hd-btn" id="searchBtn" aria-label="Szukaj"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg></button>
+    <a href="#/info" class="hd-btn hd-info">info</a>
+    <button type="button" class="hd-cart" id="cartBtn" aria-label="Koszyk">koszyk<b id="cartCount">0</b></button>
+  </div>
 </header>
 
-<main>
-  <!-- ============ HERO ============ -->
-  <section class="hero" id="top-hero">
-    <canvas id="heroCanvas" aria-label="Czaszka dead12 w 3D — przeciągnij, aby zakręcić"></canvas>
-    <div class="hero-grid" aria-hidden="true"></div>
-    <div class="hero-copy rv">
-      <p class="kick pix"><span class="dot"></span>drop 01 · 120 sztuk · już żyje</p>
-      <h1><span class="h-l1">ubrania</span><span class="frak h-l2">zza grobu.</span></h1>
-      <p class="hero-sub">streetwear dla tych, którzy wolą wyglądać jak duch niż jak katalog. obróć każdą bluzę w 3D — a potem przymierz ją na lalce.</p>
-      <div class="hero-cta">
-        <a href="#drop" class="btn-buy as-link">zobacz drop 01 ↓</a>
-        <button class="btn-now" data-tryon>przymierz w 3D</button>
-      </div>
-    </div>
-    <div class="hero-foot">
-      <span class="pix">⟲ zakręć czaszką</span>
-      <span class="pix hero-scroll">przewiń <i>↓</i></span>
-    </div>
-    <img src="assets/img/m/star-pink.webp" alt="" class="hero-star s1" aria-hidden="true">
-    <img src="assets/img/m/star-pink.webp" alt="" class="hero-star s2" aria-hidden="true">
-  </section>
+<main id="view" tabindex="-1"></main>
 
-  <div class="tape tape-top"><div class="tape-track" data-marquee><span>darmowa dostawa od <b data-free>300 zł</b> ✶ drop 01 ✶ zip hoodie 450 g ✶ wysyłka 48 h ✶ zwrot 14 dni ✶ szyte w ciemności ✶ nie dla grzecznych ✶ </span><span aria-hidden="true">darmowa dostawa od <b data-free>300 zł</b> ✶ drop 01 ✶ zip hoodie 450 g ✶ wysyłka 48 h ✶ zwrot 14 dni ✶ szyte w ciemności ✶ nie dla grzecznych ✶ </span></div></div>
-
-  <!-- ============ DROP 01 · boxes ============ -->
-  <section class="drop" id="drop">
-    <header class="sec-h rv">
-      <h2>drop 01 <span class="frak">w trumienkach</span></h2>
-    </header>
-    <div class="boxes" id="boxes"></div>
-  </section>
-  <!-- ============ BRAND ============ -->
-  <section class="brandband" id="marka">
-    <div class="tape"><div class="tape-track" data-marquee><span>nie dla grzecznych ✶ dead cute ✶ szyte w ciemności ✶ drop 01 ✶ nie oddajemy dusz ✶ </span><span aria-hidden="true">nie dla grzecznych ✶ dead cute ✶ szyte w ciemności ✶ drop 01 ✶ nie oddajemy dusz ✶ </span></div></div>
-    <div class="manifest">
-      <h2><span>nie dla</span> <span class="frak">grzecznych.</span></h2>
-      <div class="m-cols">
-        <p>dead12 to marka z Trójmiasta dla tych, którzy wolą wyglądać jak duch niż jak katalog. Małe serie, ręcznie projektowane nadruki, krój oversize — każdy drop wychodzi raz i nie wraca.</p>
-        <p>Pakujemy w czarne pudełka z czaszką. Bez plastiku, bez ściemy. Jeśli coś nie siedzi — oddajesz w 14 dni.</p>
-      </div>
-      <img src="assets/img/m/skull-white.webp" alt="" class="m-skull" width="120" height="200" loading="lazy">
-      <img src="assets/img/m/star-pink.webp" alt="" class="m-star" width="80" height="76" loading="lazy">
-    </div>
-    <ul class="facts">
-      <li><b>01</b><span>drop</span></li>
-      <li><b>450 g</b><span>gramatura</span></li>
-      <li><b>48 h</b><span>wysyłka</span></li>
-      <li><b>0</b><span>dusz w zestawie</span></li>
-    </ul>
-  </section>
-
-  <!-- ============ DROP 02 ============ -->
-  <section class="d02" id="drop02">
-    <p class="pix muted">następny drop</p>
-    <h2>drop 02</h2>
-    <div class="cd" id="cd02" aria-live="off"><span><b>--</b>dni</span><span><b>--</b>godz</span><span><b>--</b>min</span><span><b>--</b>sek</span></div>
-    <p class="muted">lista dostaje dostęp 24 h wcześniej. zero spamu, tylko drop.</p>
-    <form class="sub" data-sub>
-      <input type="email" required placeholder="twoj@mail.pl" aria-label="E-mail" autocomplete="email">
-      <button type="submit">zapisz mnie</button>
-    </form>
-    <p class="sub-msg" aria-live="polite"></p>
-  </section>
-</main>
-
-
-<!-- ============ TRY-ON (opens on box click) ============ -->
-<div class="tryon" id="tryon" hidden role="dialog" aria-modal="true" aria-label="Przymierzalnia 3D">
-  <div class="tryon-bar">
-    <span class="pix"><span class="dot"></span>przymierzalnia 3D</span>
-    <button class="x" id="tryClose" aria-label="Zamknij przymierzalnię">×</button>
+<footer class="ft">
+  <div class="ft-top">
+    <p class="ft-wm">e12e</p>
+    <nav><a href="#/info" class="ul">info</a><a href="mailto:kontakt@e12e.pl" class="ul">kontakt</a><a href="#" data-soon class="ul">regulamin</a><a href="https://instagram.com/" target="_blank" rel="noopener" class="ul">instagram</a></nav>
   </div>
-  <div class="tryon-body" id="tryonBody">
-  <!-- ============ DROP 01 · 3D try-on + buy ============ -->
-  <section class="pdp" id="pdp" aria-label="Przymierzalnia 3D">
-    <div class="stage" id="stage">
-      <div class="stage-frame" aria-hidden="true"></div>
-      <canvas id="viewer" aria-label="Lalka dead12 w wybranej bluzie — przeciągnij, aby obrócić o 360°"></canvas>
-      <div class="stage-load" id="stageLoad"><span class="pix">ubieranie lalki…</span><i><b id="loadPct"></b></i></div>
-      <p class="stage-hint pix" id="stageHint"><span>⟲</span> przeciągnij · 360°</p>
-      <div class="stage-ctl" role="group" aria-label="widok">
-        <button data-view="front" aria-pressed="true">przód</button>
-        <button data-view="side">bok</button>
-        <button data-view="back">tył</button>
-        <button data-zoom aria-pressed="false" aria-label="przybliż">⤢</button>
-      </div>
-      
-    </div>
-
-    <div class="buy" id="buy">
-      <p class="kick pix"><span class="dot"></span>drop 01 · dostępny teraz</p>
-      <h1 class="p-name" id="pName">—</h1>
-      <p class="p-sub" id="pSub"></p>
-      <div class="p-price"><b id="pPrice"></b><s id="pWas"></s><span class="p-ship" id="pShip"></span></div>
-      <p class="p-desc" id="pDesc"></p>
-
-      <div class="pick">
-        <p class="lbl">rozmiar <button class="link" id="sizeGuideBtn" type="button">tabela rozmiarów</button></p>
-        <div class="sizes" id="sizes" role="radiogroup" aria-label="rozmiar"></div>
-        <p class="stock" id="stock" aria-live="polite"></p>
-      </div>
-
-      <div class="ctas">
-        <button class="btn-buy" id="addBtn">dodaj do koszyka</button>
-        <button class="btn-now" id="nowBtn">kup teraz</button>
-      </div>
-      <ul class="usp">
-        <li><i>48h</i>wysyłka z Polski — InPost, DPD, kurier 24 h</li>
-        <li><i>14</i>dni na zwrot, bez tłumaczenia się</li>
-        <li><i>PLN</i>BLIK · karta · przelew · pobranie</li>
-      </ul>
-      <details class="acc"><summary>skład i pielęgnacja</summary><p>80% bawełna, 20% poliester · gramatura 450 g · zamek metalowy · nadruk sitodruk / DTF · prać na lewej stronie w 30°C, nie suszyć w suszarce.</p></details>
-      <details class="acc"><summary>jak to leży?</summary><p>Krój oversize boxy — jeśli chcesz bardziej dopasowany, weź rozmiar mniej. Lalka ma na sobie M.</p></details>
-    </div>
-  </section>
-
-  <!-- mobile sticky buy bar -->
-  <div class="sbar" id="sbar" aria-hidden="true">
-    <img id="sbImg" alt="">
-    <div><b id="sbName"></b><span id="sbPrice"></span></div>
-    <button id="sbAdd">do koszyka</button>
-  </div>
-
-  </div>
-</div>
-
-<footer class="foot">
-  <img src="assets/img/m/dead12-block-white.webp" alt="DEAD12" class="foot-big" loading="lazy">
-  <div class="foot-row">
-    <span>© 2026 dead12 · Trójmiasto</span>
-    <nav><a href="#">regulamin</a><a href="#">zwroty i reklamacje</a><a href="#">polityka prywatności</a><a href="#">kontakt</a><a href="#">instagram</a></nav>
-  </div>
+  <p class="ft-b"><span>© 2026 e12e</span><span>wysyłka 48 h · zwrot 14 dni · blik / karta / przelew</span></p>
 </footer>
 
-<!-- size guide -->
-<div class="modal" id="sizeModal" hidden>
-  <div class="modal-bg" data-close></div>
-  <div class="modal-box sg-box" role="dialog" aria-modal="true" aria-labelledby="sgTitle">
-    <button class="x" data-close aria-label="Zamknij">×</button>
-    <h3 id="sgTitle">tabela rozmiarów</h3>
-    <p class="muted">wymiary bluzy na płasko, w cm. krój oversize.</p>
-    <table class="sg"><thead><tr><th></th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>XXL</th></tr></thead>
-      <tbody><tr><th>szerokość</th><td>56</td><td>59</td><td>62</td><td>65</td><td>68</td><td>71</td></tr>
-      <tr><th>długość</th><td>64</td><td>67</td><td>70</td><td>72</td><td>74</td><td>76</td></tr>
-      <tr><th>rękaw</th><td>58</td><td>60</td><td>62</td><td>64</td><td>66</td><td>67</td></tr></tbody></table>
-  </div>
-</div>
-
-<!-- ============ PRODUCT MODAL ============ -->
-<div class="modal" id="pModal" hidden>
-  <div class="modal-bg" data-close></div>
-  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pmName">
-    <button class="x" data-close aria-label="Zamknij">×</button>
-    <div class="pm-img"><img id="pmImg" alt=""></div>
-    <div class="pm-info">
-      <p class="pm-kicker" id="pmKicker"></p>
-      <h3 id="pmName"></h3>
-      <p class="pm-price" id="pmPrice"></p>
-      <p class="pm-desc" id="pmDesc"></p>
-      <div class="pm-sizes" id="pmSizes"></div>
-      <button class="pm-add" id="pmAdd"></button>
-      <p class="pm-fine" id="pmFine"></p>
-    </div>
-  </div>
-</div>
-
-<!-- ============ CART ============ -->
 <aside class="cart" id="cart" aria-hidden="true" aria-label="Koszyk">
   <div class="cart-bg" data-cclose></div>
   <div class="cart-panel" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
@@ -231,7 +63,7 @@
   <div class="co-shell" role="dialog" aria-modal="true" aria-labelledby="coTitle">
     <header class="co-top">
       <button class="co-back" id="coBack" aria-label="Wstecz">←</button>
-      <h3 id="coTitle">kasa zza grobu</h3>
+      <h3 id="coTitle">kasa</h3>
       <ol class="co-steps" id="coSteps">
         <li data-s="1"><b>1</b><span>dane</span></li>
         <li data-s="2"><b>2</b><span>dostawa</span></li>
@@ -254,7 +86,7 @@
             <label class="f f-s">kod pocztowy<input name="zip" autocomplete="postal-code" inputmode="numeric" placeholder="00-000" maxlength="6" required><em></em></label>
             <label class="f">miasto<input name="city" autocomplete="address-level2" required><em></em></label>
           </div>
-          <label class="chk"><input type="checkbox" name="newsletter"><span>zapisz mnie na listę drop 02 (dostęp 24 h wcześniej)</span></label>
+          <label class="chk"><input type="checkbox" name="newsletter"><span>daj znać o drop 02 (dostęp 24 h wcześniej)</span></label>
         </section>
         <!-- step 2 -->
         <section class="co-step" data-step="2">
@@ -275,7 +107,7 @@
         </section>
         <!-- step 4 -->
         <section class="co-step" data-step="4">
-          <h4>sprawdź, zanim pochowamy</h4>
+          <h4>sprawdź zamówienie</h4>
           <div class="review" id="review"></div>
           <p class="co-err" id="placeErr" aria-live="assertive"></p>
         </section>
@@ -295,8 +127,8 @@
     </div>
 
     <div class="co-done" id="coDone" hidden>
-      <img src="assets/img/m/star-pink.webp" alt="" class="done-star">
-      <p class="pix done-k">zamówienie wykopane</p>
+      <svg class="done-ok" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
+      <p class="done-k">zamówienie przyjęte</p>
       <h3 id="doneNo"></h3>
       <p id="doneMsg"></p>
       <div class="review" id="doneReview"></div>
@@ -304,8 +136,6 @@
     </div>
   </div>
 </div>
-
-
 
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastAct" hidden></button></div>
 <script type="module" src="js/app.js"></script>

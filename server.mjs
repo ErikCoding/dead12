@@ -1,4 +1,4 @@
-// dead12 — serwer sklepu: pliki statyczne + REST API + baza w data/db.json.
+// e12e — serwer sklepu: pliki statyczne + REST API + baza w data/db.json.
 // Start:  node server.mjs            (port 8012)
 //         ADMIN_PASSWORD=tajne PORT=8080 node server.mjs
 import http from 'node:http';
@@ -13,7 +13,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, 'data');
 const DB_FILE = path.join(DATA, 'db.json');
 const PORT = +process.env.PORT || 8012;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'dead12admin';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'e12eadmin';
 const SESSION_MS = 12 * 3600e3;
 
 /* ---------- db ---------- */
@@ -22,6 +22,7 @@ async function loadDB() {
   await mkdir(DATA, { recursive: true });
   if (existsSync(DB_FILE)) db = JSON.parse(await readFile(DB_FILE, 'utf8'));
   else { db = core.seedDB(); await saveDB(); }
+  if (core.syncSeed(db)) await saveDB();
 }
 let saving = Promise.resolve();
 function saveDB() {
@@ -94,7 +95,7 @@ async function api(req, res, url) {
     if (!safeEq(b.password || '', ADMIN_PASSWORD)) { attempts.set(ip, { n: a.n + 1, t: Date.now() }); return send(res, 401, { ok: false, error: 'złe hasło' }); }
     attempts.delete(ip);
     const token = crypto.randomBytes(24).toString('hex'); sessions.set(token, Date.now() + SESSION_MS);
-    return send(res, 200, { ok: true, token, defaultPassword: ADMIN_PASSWORD === 'dead12admin' });
+    return send(res, 200, { ok: true, token, defaultPassword: ADMIN_PASSWORD === 'e12eadmin' });
   }
   if (!p.startsWith('/admin/')) return send(res, 404, { ok: false, error: 'not found' });
   if (!authed(req)) return send(res, 401, { ok: false, error: 'zaloguj się' });
@@ -124,7 +125,7 @@ async function api(req, res, url) {
     }
     case 'POST demo': r = { ok: true, added: core.seedDemoOrders(db, Math.min(300, (await body(req)).n || 60)) }; break;
     case 'POST reset': db = core.seedDB(); r = { ok: true }; break;
-    case 'GET export': return send(res, 200, core.ordersCSV(db.orders), { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="dead12-zamowienia.csv"' });
+    case 'GET export': return send(res, 200, core.ordersCSV(db.orders), { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="e12e-zamowienia.csv"' });
     default: return send(res, 404, { ok: false, error: 'not found' });
   }
   if (r.ok) await saveDB();
@@ -157,6 +158,6 @@ http.createServer(async (req, res) => {
     return await serveStatic(req, res, url);
   } catch (e) { console.error(e); send(res, 500, { ok: false, error: 'błąd serwera' }); }
 }).listen(PORT, () => {
-  console.log(`\n  dead12 ▸ sklep:  http://localhost:${PORT}\n  dead12 ▸ admin:  http://localhost:${PORT}/admin`);
-  if (ADMIN_PASSWORD === 'dead12admin') console.log('  ⚠  domyślne hasło admina: dead12admin  (zmień: ADMIN_PASSWORD=… node server.mjs)\n');
+  console.log(`\n  e12e ▸ sklep:   http://localhost:${PORT}\n  e12e ▸ admin:   http://localhost:${PORT}/admin`);
+  if (ADMIN_PASSWORD === 'e12eadmin') console.log('  ⚠  domyślne hasło admina: e12eadmin  (zmień: ADMIN_PASSWORD=… node server.mjs)\n');
 });

@@ -1,4 +1,4 @@
-// dead12 — warstwa danych dla sklepu i panelu.
+// e12e — warstwa danych dla sklepu i panelu.
 // Jeśli działa server.mjs → prawdziwe API (/api/*).
 // Jeśli strona stoi na zwykłym hostingu statycznym → tryb lokalny (localStorage, tylko demo).
 import * as core from './core.js';
@@ -32,10 +32,11 @@ function localDB() {
   const raw = ls.get(LS_DB);
   try { memDB = raw ? JSON.parse(raw) : null; } catch { memDB = null; }
   if (!memDB || !memDB.products) { memDB = core.seedDB(); saveLocal(); }
+  if (core.syncSeed(memDB)) saveLocal();
   return memDB;
 }
 function saveLocal() { ls.set(LS_DB, JSON.stringify(memDB)); }
-const LOCAL_PASSWORD = 'dead12admin';
+const LOCAL_PASSWORD = 'e12eadmin';
 
 /* ---------- remote driver ---------- */
 async function call(method, url, data, auth = false) {
@@ -76,7 +77,7 @@ export const admin = {
       if (r.ok) ls.set(LS_TOKEN, r.token);
       return r;
     }
-    if (password !== LOCAL_PASSWORD) return { ok: false, error: 'złe hasło (tryb lokalny: dead12admin)' };
+    if (password !== LOCAL_PASSWORD) return { ok: false, error: 'złe hasło (tryb lokalny: e12eadmin)' };
     ls.set(LS_TOKEN, 'local'); return { ok: true, token: 'local', defaultPassword: true, local: true };
   },
   async req(method, url, data) {

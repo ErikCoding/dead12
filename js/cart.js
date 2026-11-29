@@ -1,4 +1,4 @@
-// dead12 — koszyk + 4-krokowa kasa. Kwoty liczy zawsze api.quote (serwer albo core lokalnie).
+// e12e — koszyk + 4-krokowa kasa. Kwoty liczy zawsze api.quote (serwer albo core lokalnie).
 import * as api from './api.js';
 const thumb = (s) => String(s || '').replace(/assets\/img\/(hoodie-stars|hoodie-plaid|stickers)\.png$/, 'assets/img/m/$1.webp');
 
@@ -59,8 +59,8 @@ export function initCart({ getMode, fmt, toast, catalog, onChange }) {
     $('#cartUnits').textContent = count() ? `(${count()})` : '';
     if (!state.items.length) {
       list.innerHTML = `<li class="cart-empty">${m === 'ona'
-        ? '<img src="assets/img/m/skull-white.webp" alt="">pusto jak w trumnie po zmartwychwstaniu.<a href="#kolekcja" data-cclose>zobacz kolekcję →</a>'
-        : '<img src="assets/img/m/skull.webp" alt="">brak otwartych pozycji.<a href="#on-market" data-cclose>przejdź na parkiet →</a>'}</li>`;
+        ? 'koszyk jest pusty.<a href="#/" data-cclose>zobacz produkty →</a>'
+        : 'koszyk jest pusty.'}</li>`;
     } else {
       list.innerHTML = state.items.map((l) => {
         const p = P[l.id]; const st = stockOf(l.id, l.size);
@@ -78,7 +78,7 @@ export function initCart({ getMode, fmt, toast, catalog, onChange }) {
               <button data-q="-1" aria-label="mniej">−</button><span>${l.q}</span><button data-q="1" aria-label="więcej" ${l.q >= st ? 'disabled' : ''}>+</button>
             </div>
           </div>
-          <div class="ci-p">${fmt(p.price * l.q)}<button class="ci-rm" data-rm>${m === 'ona' ? 'pochowaj' : 'sprzedaj'}</button></div>
+          <div class="ci-p">${fmt(p.price * l.q)}<button class="ci-rm" data-rm>usuń</button></div>
         </li>`;
       }).join('');
     }
@@ -102,7 +102,7 @@ export function initCart({ getMode, fmt, toast, catalog, onChange }) {
     const upEl = $('#upsell');
     if (up && state.items.length) {
       upEl.hidden = false;
-      upEl.innerHTML = `<img src="${esc(thumb(up.img))}" alt=""><div><small>${m === 'ona' ? 'pasuje do zestawu' : 'dywersyfikacja portfela'}</small><b>${esc(m === 'ona' ? up.ona.name : up.on.name)}</b><span>${fmt(up.price)}</span></div>
+      upEl.innerHTML = `<img src="${esc(thumb(up.img))}" alt=""><div><small>pasuje do tego</small><b>${esc(m === 'ona' ? up.ona.name : up.on.name)}</b><span>${fmt(up.price)}</span></div>
         <button data-up="${esc(up.id)}" aria-label="dodaj">${up.sizes ? 'wybierz' : '+ dodaj'}</button>`;
     } else upEl.hidden = true;
 
@@ -134,7 +134,7 @@ export function initCart({ getMode, fmt, toast, catalog, onChange }) {
   /* ---------- drawer events ---------- */
   function openCart(v = true) {
     const c = $('#cart'); c.classList.toggle('open', v); c.setAttribute('aria-hidden', String(!v));
-    document.body.classList.toggle('lock', v); document.documentElement.classList.toggle('lock', v || !document.getElementById('tryon')?.hidden);
+    document.body.classList.toggle('lock', v); document.documentElement.classList.toggle('lock', v || document.getElementById('tryon')?.hidden === false);
     if (v) document.getElementById('toast')?.classList.remove('show');
     if (v) { refresh(); if (matchMedia('(pointer:fine)').matches) setTimeout(() => $('.cart-panel .x').focus({ preventScroll: true }), 50); }
   }
@@ -165,7 +165,7 @@ export function initCart({ getMode, fmt, toast, catalog, onChange }) {
   function remove(i) {
     const [gone] = state.items.splice(i, 1); save();
     const P = byId()[gone.id];
-    toast(`${mode() === 'ona' ? 'pochowano' : 'sprzedano'}: ${mode() === 'ona' ? P.ona.name : P.on.ticker}`, {
+    toast(`usunięto: ${P.ona.name}`, {
       label: 'cofnij', fn: () => { state.items.splice(i, 0, gone); save(); },
     });
   }
@@ -345,15 +345,13 @@ export function initCart({ getMode, fmt, toast, catalog, onChange }) {
     const o = r.order, m = mode();
     $('#doneNo').textContent = o.id;
     const payLine = o.status === 'paid'
-      ? (m === 'ona' ? 'opłacone. pakujemy do czarnego pudełka z czaszką.' : 'płatność zaksięgowana. przygotowujemy wysyłkę.')
+      ? 'opłacone. pakujemy i wysyłamy w ciągu 48 h — numer przesyłki przyjdzie mailem.'
       : o.payment.id === 'transfer' ? `przelej ${fmt(o.totals.total)} — dane do przelewu wysłaliśmy na ${esc(o.email || f.email.value)} (tytuł: ${o.id}).`
         : (m === 'ona' ? 'zapłacisz kurierowi przy odbiorze.' : 'płatność przy odbiorze przesyłki.');
     $('#doneMsg').innerHTML = payLine;
     $('#doneReview').innerHTML = `<div><h5>${m === 'ona' ? 'w paczce' : 'pozycje'}</h5><p>${o.items.map((i) => `${esc(m === 'ona' ? i.name.ona : i.name.on)}${i.size ? ' · ' + i.size : ''} ×${i.q}`).join('<br>')}</p></div>
       <div><h5>razem</h5><p><b>${fmt(o.totals.total)}</b>${o.totals.discount ? `<br>w tym rabat −${fmt(o.totals.discount)}` : ''}</p></div>`;
-    $('.co-body').hidden = true; $('#coDone').hidden = false; $('.co-shell').classList.add('is-done');
-    const imgs = (q?.lines || []).flatMap((l) => Array(Math.min(l.q, 2)).fill(thumb(l.img))).slice(0, 4);
-    import('./celebrate.js').then((c) => c.celebrate(m, o, imgs)).catch(() => {});
+    $('.co-body').hidden = true; $('#coDone').hidden = false; $('.co-shell').classList.add('is-done'); const dn = $('#coDone'); dn.classList.remove('play'); void dn.offsetWidth; dn.classList.add('play');
     state = { items: [], code: null }; save();
     window.dispatchEvent(new CustomEvent('d12:ordered', { detail: o }));
   }

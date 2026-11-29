@@ -1,350 +1,341 @@
-// dead12 — sklep (jedna, neutralna strona nastawiona na sprzedaż).
-import { PRODUCTS as SEED, LOCKED } from './products.js';
+// e12e — sklep. Biała, minimalna witryna z różowymi akcentami: lookbook + siatka → karta produktu → koszyk → kasa.
+// Trasy w hashu: #/  ·  #/c/<kategoria>  ·  #/p/<id>  ·  #/info
+import { PRODUCTS as SEED, CATEGORIES, LOCKED, SIZE_GUIDE, guideFor } from './products.js';
 import * as api from './api.js';
 import { initCart } from './cart.js';
-const thumb = (s) => String(s || '').replace(/assets\/img\/(hoodie-stars|hoodie-plaid|stickers)\.png$/, 'assets/img/m/$1.webp');
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (+n).toLocaleString('pl-PL', { maximumFractionDigits: 2 }) + ' zł';
-const MODE = 'ona'; // one storefront; kept for the order/stats format
-const seedById = Object.fromEntries(SEED.map((p) => [p.id, p]));
+const thumb = (s) => String(s || '').replace(/assets\/img\/(hoodie-stars|hoodie-plaid|stickers)\.png$/, 'assets/img/m/$1.webp');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MODE = 'ona'; // teksty koszyka/kasy + format zamówień w panelu
+const pad = (n) => String(n).padStart(3, '0');
+const refOf = (p) => 'E12-' + pad(CATALOG.products.indexOf(p) + 1);
 
-/* ============ catalog ============ */
-const withSeed = (p) => ({ ...p, garment: p.garment || seedById[p.id]?.garment || null, model: p.model || seedById[p.id]?.model || null });
-let CATALOG = {
-  products: SEED.map((p) => withSeed({ ...p, stock: p.sizes ? Object.fromEntries(p.sizes.map((x) => [x, 9])) : { one: 99 } })),
-  settings: { freeShipFrom: 300, shipping: [], payments: [], lowStock: 3 },
-};
-const P = () => CATALOG.products;
-const byId = (id) => P().find((p) => p.id === id);
-const wearables = () => P().filter((p) => p.garment);
-const total = (p) => Object.values(p.stock || {}).reduce((a, b) => a + b, 0);
-const low = () => CATALOG.settings.lowStock || 3;
-
-const lock = (v) => { document.documentElement.classList.toggle('lock', v); document.body.classList.toggle('lock', v); };
+/* ============ katalog ============ */
+const seedStock = (p) => (p.sizes ? Object.fromEntries(p.sizes.map((x) => [x, 9])) : { one: 99 });
+let CATALOG = { products: SEED.map((p) => ({ ...p, stock: seedStock(p) })), settings: { freeShipFrom: 300, shipping: [], payments: [], lowStock: 3 } };
+const byId = (id) => CATALOG.products.find((p) => p.id === id);
+const visible = () => CATALOG.products.filter((p) => !p.hidden);
+const left = (p, size) => (size ? p.stock?.[size] ?? 0 : p.sizes ? p.sizes.reduce((a, s) => a + (p.stock?.[s] ?? 0), 0) : p.stock?.one ?? 0);
+const low = () => CATALOG.settings?.lowStock || 3;
 
 /* ============ toast ============ */
 let toastT, toastFn = null;
 function toast(msg, action) {
   const t = $('#toast'), b = $('#toastAct');
   $('#toastTxt').textContent = msg; toastFn = action?.fn || null; b.hidden = !action; if (action) b.textContent = action.label;
-  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), action ? 4500 : 2400);
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), action ? 4200 : 2400);
 }
 $('#toastAct').addEventListener('click', () => { toastFn && toastFn(); toastFn = null; $('#toast').classList.remove('show'); });
 
-/* ============ cart ============ */
-const cart = initCart({ getMode: () => MODE, fmt, toast, catalog: () => CATALOG });
+/* ============ koszyk ============ */
+const cart = initCart({ getMode: () => MODE, fmt, toast, catalog: () => CATALOG, onChange: (n) => { document.body.dataset.cart = n; } });
+window.addEventListener('d12:open', (e) => { cart.open(false); location.hash = '#/p/' + e.detail; });
+window.addEventListener('d12:ordered', () => loadCatalog());
 
-/* ============ 3D try-on ============ */
-let viewer = null;
-const pdp = { id: null, size: null };
-async function bootViewer() {
-  const { createViewer } = await import('./viewer.js');
-  viewer = createViewer($('#viewer'), {
-    onProgress: (f) => ($('#loadPct').style.width = Math.round(f * 100) + '%'),
-    onReady: () => { $('#loadPct').style.width = '100%'; },
+/* ============ pojawianie się przy przewijaniu ============ */
+const io = 'IntersectionObserver' in window && !reduce
+  ? new IntersectionObserver((ens) => ens.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), { rootMargin: '0px 0px -6% 0px' })
+  : null;
+function reveal(root, instant = false) {
+  $$('.rv', root).forEach((el, i) => {
+    el.style.setProperty('--d', `${(i % 4) * 70}ms`);
+    if (io && !instant) io.observe(el); else el.classList.add('in');
   });
-  await viewer.ready;
-  const cur = byId(pdp.id);
-  if (cur?.garment) await viewer.wear(cur);
-  $('#stageLoad').classList.add('done');
-}
-let viewerBoot = null;
-function bootViewerSafe() {
-  if (viewerBoot) return viewerBoot;
-  viewerBoot = bootViewer().catch((e) => {
-    console.warn('3D niedostępne', e);
-    // fallback: show the product photo in the stage
-    $('#stage').classList.add('no3d');
-    $('#stageLoad').innerHTML = `<img src="${esc(thumb(byId(pdp.id)?.img))}" alt="" style="max-height:80%;max-width:80%">`;
-  });
-  return viewerBoot;
 }
 
-/* ============ try-on overlay ============ */
-const tryon = $('#tryon');
-function openTryon(id) {
-  const p = byId(id) || byId(pdp.id) || wearables()[0]; if (!p) return;
-  if (!p.garment) return openProduct(p.id);
-  tryon.hidden = false; lock(true);
-  requestAnimationFrame(() => tryon.classList.add('open'));
-  selectProduct(p.id);
-  $('#tryonBody').scrollTop = 0;
-  bootViewerSafe(); viewer?.setActive(true);
-  try { history.replaceState(null, '', '#' + p.id); } catch { /* */ }
-}
-function closeTryon() {
-  if (tryon.hidden) return;
-  tryon.classList.remove('open'); viewer?.setActive(false);
-  setTimeout(() => { tryon.hidden = true; }, 320);
-  lock(false); $('#sbar').classList.remove('show');
-  try { history.replaceState(null, '', location.pathname); } catch { /* */ }
-}
-$('#tryClose').addEventListener('click', closeTryon);
-document.addEventListener('click', (e) => { const t = e.target.closest('[data-tryon]'); if (t) { e.preventDefault(); openTryon(t.dataset.tryon || pdp.id); } });
-$('#viewer').addEventListener('pointerdown', () => $('#stageHint').classList.add('gone'), { once: true });
-$('.stage-ctl').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b || !viewer) return;
-  if (b.dataset.view) { viewer.view(b.dataset.view); $$('.stage-ctl [data-view]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }
-  if (b.hasAttribute('data-zoom')) { const z = viewer.zoom(b.getAttribute('aria-pressed') !== 'true'); b.setAttribute('aria-pressed', String(!!z)); }
-  $('#stageHint').classList.add('gone');
-});
-
-/* ============ PDP (buy box) ============ */
-function selectProduct(id, { scroll = false } = {}) {
-  const p = byId(id); if (!p) return;
-  pdp.id = id;
-  if (pdp.size && !(p.stock?.[pdp.size] > 0)) pdp.size = null;
-  renderPdp();
-  if (viewer && p.garment) viewer.wear(p);
-  if (scroll) openTryon(id);
-  else if (!tryon.hidden) try { history.replaceState(null, '', '#' + id); } catch { /* */ }
-}
-function renderPdp() {
-  const p = byId(pdp.id); if (!p) return;
-  const [kind, ...rest] = (p.ona.kicker || '').split('·');
-  $('#pName').textContent = p.ona.name;
-  $('#pSub').textContent = kind.trim();
-  $('#pPrice').textContent = fmt(p.price);
-  $('#pWas').textContent = p.compareAt ? fmt(p.compareAt) : '';
-  const fs = CATALOG.settings.freeShipFrom;
-  $('#pShip').textContent = p.price >= fs ? '· darmowa dostawa' : `· darmowa dostawa od ${fmt(fs)}`;
-  $('#pDesc').textContent = p.ona.desc;
-  if ($('#pickName')) $('#pickName').textContent = rest.join('·').trim();
-  if ($('#swatches')) $('#swatches').innerHTML = wearables().map((w) => `
-    <button class="sw" role="radio" aria-checked="${w.id === p.id}" data-pick="${esc(w.id)}" aria-label="${esc(w.ona.name)}" title="${esc(w.ona.name)}">
-      <img src="${esc(thumb(w.img))}" alt="" loading="lazy"></button>`).join('');
-  if (!p.sizes) pdp.size = (p.stock?.one ?? 0) > 0 ? 'one' : null;
-  $('#sizes').innerHTML = (p.sizes || ['one']).map((s) => {
-    const left = p.stock?.[s] ?? 0;
-    return `<button role="radio" aria-checked="${pdp.size === s}" data-size="${s}" ${left <= 0 ? 'disabled aria-disabled="true"' : ''}>${s === 'one' ? 'one size' : s}${left > 0 && left <= low() ? `<i>${left}</i>` : ''}</button>`;
-  }).join('');
-  updateBuy();
-  $('#sbImg').src = thumb(p.img); $('#sbName').textContent = p.ona.name; $('#sbPrice').textContent = fmt(p.price);
-}
-function updateBuy() {
-  const p = byId(pdp.id), sold = total(p) <= 0, btn = $('#addBtn');
-  btn.disabled = sold; btn.classList.remove('ok');
-  btn.textContent = sold ? 'wyprzedane' : pdp.size ? `dodaj do koszyka · ${fmt(p.price)}` : 'wybierz rozmiar';
-  $('#nowBtn').disabled = sold;
-  const left = pdp.size ? p.stock?.[pdp.size] ?? 0 : null;
-  $('#stock').textContent = sold ? 'wyprzedane — zapisz się na drop 02 niżej'
-    : left != null && left <= low() ? `zostało tylko ${left} szt. ${pdp.size === 'one' ? 'w magazynie' : 'w rozmiarze ' + pdp.size}` : '';
-  $('#sbAdd').textContent = sold ? 'wyprzedane' : pdp.size ? 'do koszyka' : 'wybierz rozmiar';
-}
-$('#swatches')?.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) selectProduct(b.dataset.pick); });
-$('#sizes').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-size]'); if (!b || b.disabled) return;
-  pdp.size = b.dataset.size;
-  $$('#sizes button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
-  updateBuy();
-});
-function addCurrent() {
-  const p = byId(pdp.id);
-  if (!pdp.size) {
-    $('#sizes').animate([{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 300 });
-    toast('najpierw wybierz rozmiar');
-    $('#sizes').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return false;
-  }
-  cart.add(p.id, pdp.size === 'one' ? null : pdp.size);
-  const btn = $('#addBtn'); btn.classList.add('ok'); btn.textContent = 'dodano ✓';
-  setTimeout(updateBuy, 1600);
-  toast(`${p.ona.name}${pdp.size !== 'one' ? ' · ' + pdp.size : ''} w koszyku`, { label: 'zobacz koszyk', fn: () => cart.open(true) });
-  return true;
-}
-$('#addBtn').addEventListener('click', addCurrent);
-$('#sbAdd').addEventListener('click', addCurrent);
-$('#nowBtn').addEventListener('click', () => { if (addCurrent()) setTimeout(() => cart.checkout(), 250); });
-
-// sticky buy bar (mobile): visible once the main button scrolled away
-const sbar = $('#sbar');
-new IntersectionObserver(([en]) => {
-  const on = !en.isIntersecting && en.boundingClientRect.top < 0;
-  sbar.classList.toggle('show', on); sbar.setAttribute('aria-hidden', String(!on));
-}, { threshold: 0 }).observe($('#addBtn'));
-
-/* ============ drop 01: products in boxes ============ */
-let boxesApi = null, boxesBuilt = '';
-async function renderBoxes() {
-  const list = P(), sig = list.map((p) => p.id + total(p) + p.price).join('|');
-  if (sig === boxesBuilt) return; boxesBuilt = sig;
-  const wrap = $('#boxes');
-  const FRAME = 'M30 0H70L100 37L81 160H19L0 37ZM33.5 9H66.5L91 39.5L75 151H25L9 39.5Z';
-  const SOLID = 'M30 0H70L100 37L81 160H19L0 37Z';
-  const rings = (d) => Array.from({ length: 9 }, (_, k) => `<svg class="cf-ring" style="--k:${k + 1}" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><path fill-rule="evenodd" d="${d}" fill="${['#2b2129', '#271e26', '#241b23', '#211920', '#1e171d', '#1b151a', '#181317', '#151114', '#120f11'][k]}"/></svg>`).join('');
-  const frontSvg = (d, win = true) => `<svg class="cf-frame" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true">
-      <path fill-rule="evenodd" d="${d}" fill="url(#cfLac)" stroke="rgba(236,230,225,.22)" stroke-width="1" vector-effect="non-scaling-stroke"/>
-      ${win ? '<path d="M33.5 9H66.5L91 39.5L75 151H25L9 39.5Z" fill="none" stroke="#ff2e88" stroke-width="1.5" vector-effect="non-scaling-stroke"/>' : ''}</svg>`;
-  const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-      <linearGradient id="cfLac" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3039"/><stop offset=".28" stop-color="#151116"/><stop offset=".55" stop-color="#231c24"/><stop offset=".62" stop-color="#3b313b"/><stop offset=".7" stop-color="#141015"/><stop offset="1" stop-color="#0c0a0d"/></linearGradient></defs></svg>`;
-  wrap.innerHTML = defs + list.map((p, i) => {
-    const left = total(p), sold = left <= 0;
-    const [kind] = (p.ona.kicker || '').split('·');
-    const flag = sold ? '<span class="bx-flag out">wyprzedane</span>' : left <= low() * 2 ? `<span class="bx-flag hot">ostatnie ${left}</span>` : '';
-    return `<article class="box rv ${sold ? 'sold' : ''}" style="--d:${i * 90}ms" data-box="${esc(p.id)}">
-      <div class="cf-stage">
-        <div class="cf">
-          <div class="cf-back" aria-hidden="true"></div>
-          <div class="cf-win">
-            <canvas aria-label="${esc(p.ona.name)} — przeciągnij, aby obrócić${p.garment ? ', kliknij, aby przymierzyć' : ''}"></canvas>
-            <img class="bx-fallback" src="${esc(thumb(p.img))}" alt="" loading="lazy">
-          </div>
-          ${rings(FRAME)}
-          <div class="cf-lid" aria-hidden="true">${frontSvg(FRAME)}<span class="cf-glass"></span><img class="cf-skl" src="assets/img/m/skull-white.webp" alt=""></div>
-          ${flag}
-        </div>
-        <div class="cf-shadow" aria-hidden="true"></div>
-      </div>
-      <div class="cf-plate"><span class="pix">drop 01 · nr ${String(i + 1).padStart(3, '0')}/120 · ${esc(kind.trim())}</span><b>${esc(p.ona.name)}</b></div>
-      <div class="bx-actions">
-        <div class="bx-price">${p.compareAt ? `<s>${fmt(p.compareAt)}</s>` : ''}${fmt(p.price)}</div>
-        ${p.garment ? `<button class="bx-btn pri" data-tryon="${esc(p.id)}">przymierz na lalce</button>`
-          : `<button class="bx-btn pri" data-quickadd="${esc(p.id)}" ${sold ? 'disabled' : ''}>+ do koszyka</button>`}
-        <button class="bx-btn" data-quick="${esc(p.id)}" aria-label="szczegóły">i</button>
-      </div>
-    </article>`;
-  }).join('') + `
-    <article class="box sealed rv" style="--d:${list.length * 90}ms" aria-label="Drop 02 — wkrótce">
-      <div class="cf-stage"><div class="cf">
-        ${rings(SOLID)}
-        <div class="cf-lid">${frontSvg(SOLID, false)}
-          <div class="seal-in"><img src="assets/img/m/skull-white.webp" alt=""><span class="frak">${esc(LOCKED.ona.title)}</span><b data-countdown="${LOCKED.ona.date}">—</b></div>
-          <span class="tape-x" aria-hidden="true">nie otwierać ✶ nie otwierać ✶ nie otwierać</span>
-        </div>
-      </div><div class="cf-shadow" aria-hidden="true"></div></div>
-      <div class="cf-plate"><span class="pix">drop 02 · zaplombowane · lista 24 h wcześniej</span><b>wkrótce</b></div>
-      <div class="bx-actions"><div class="bx-price">13.12</div><a class="bx-btn pri" href="#drop02">zapisz mnie</a></div>
-    </article>`;
-  // tilt the coffin towards the pointer
-  if (matchMedia('(hover:hover)').matches) $$('.cf-stage', wrap).forEach((st) => {
-    st.addEventListener('pointermove', (e) => {
-      const r = st.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      st.style.setProperty('--ry', `${-12 + x * 22}deg`); st.style.setProperty('--rx', `${3 - y * 10}deg`);
-    });
-    st.addEventListener('pointerleave', () => { st.style.removeProperty('--ry'); st.style.removeProperty('--rx'); });
-  });
-  reveal();
-  // silnik 3D dociągamy dopiero, gdy trumienki zbliżają się do ekranu
-  const go3d = async () => {
-    try {
-      if (!boxesApi) { const { createBoxes } = await import('./boxes.js'); boxesApi = createBoxes({ onOpen: (id) => { const p = byId(id); p?.garment ? openTryon(id) : openProduct(id); } }); }
-      $$('.box[data-box]', wrap).forEach((el) => boxesApi.add(el, byId(el.dataset.box)));
-    } catch (e) { console.warn('3D w trumienkach niedostępne', e); wrap.classList.add('no3d'); }
+/* ============ odliczanie do drop 02 ============ */
+function countdown(el) {
+  if (!el) return;
+  const end = new Date(LOCKED.ona.date).getTime();
+  const tick = () => {
+    if (!el.isConnected) return clearInterval(iv);
+    const d = Math.max(0, end - Date.now()), s = Math.floor(d / 1000);
+    const dd = Math.floor(s / 86400), hh = String(Math.floor((s % 86400) / 3600)).padStart(2, '0'), mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
+    el.textContent = d ? `${dd}d ${hh}:${mm}:${ss}` : 'już';
   };
-  if (boxesApi) return go3d();
-  const coarse = matchMedia('(pointer:coarse)').matches;
-  const io = new IntersectionObserver((ens) => { if (ens.some((e) => e.isIntersecting)) { io.disconnect(); go3d(); } }, { rootMargin: coarse ? '250px 0px' : '900px 0px' });
-  // telefon: nic ciężkiego, dopóki ktoś nie zacznie przewijać
-  if (coarse && scrollY < 40) addEventListener('scroll', () => io.observe(wrap), { once: true, passive: true });
-  else io.observe(wrap);
+  const iv = setInterval(tick, 1000); tick();
 }
-$('#boxes').addEventListener('click', (e) => {
-  const q = e.target.closest('[data-quick]'), a = e.target.closest('[data-quickadd]');
-  if (q) return openProduct(q.dataset.quick);
-  if (a) { const p = byId(a.dataset.quickadd); cart.add(p.id, null); toast(`${p.ona.name} w koszyku`, { label: 'zobacz koszyk', fn: () => cart.open(true) }); }
-});
 
-/* ============ scroll reveal ============ */
-const rvIO = new IntersectionObserver((ens) => ens.forEach((en) => { if (en.isIntersecting) { const el = en.target; el.classList.add('in'); rvIO.unobserve(el); setTimeout(() => el.classList.remove('rv', 'in'), 1400); } }), { threshold: 0.12 });
-function reveal() { $$('.rv:not(.in)').forEach((el) => rvIO.observe(el)); }
+/* ============ pomocnicze ============ */
+let query = '', sort = 0; // 0 = domyślnie, 1 = cena rosnąco, 2 = cena malejąco
+const SORTS = ['polecane', 'cena rosnąco', 'cena malejąco'];
+const same = (p) => visible().filter((x) => x.ona.name === p.ona.name);
+const SW = { czarny: '#141414', 'róż': '#c23a64', piaskowy: '#cbbfa6', 'kość': '#e8e2d6', oliwkowy: '#6c6a4e', 'sprany szary': '#8b8d89', grafit: '#3b3b3c', rdzawy: '#9a4b2f', naturalny: '#e4dccb' };
+const swatch = (c) => SW[c] || '#d0d0d0';
+const imgsOf = (p) => [thumb(p.img), p.img2, ...(p.gallery || [])].filter(Boolean);
+const img = (src, alt = '', cls = '', lazy = true) => `<img class="fi ${cls}" src="${esc(src)}" alt="${esc(alt)}" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async">`;
+// płynne pojawianie się obrazków po załadowaniu
+document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+const markLoaded = () => $$('img.fi').forEach((i) => { if (i.complete && i.naturalWidth) i.classList.add('ld'); });
 
-/* ============ quick view modal ============ */
-let current = null, chosen = null;
-function openProduct(id) {
-  const p = byId(id); if (!p) return;
-  current = p; chosen = p.sizes ? null : 'one';
-  $('#pmImg').src = thumb(p.img); $('#pmImg').alt = p.ona.name;
-  $('#pmKicker').textContent = p.ona.kicker;
-  $('#pmName').textContent = p.ona.name;
-  $('#pmPrice').innerHTML = `${p.compareAt ? `<s class="pm-was">${fmt(p.compareAt)}</s> ` : ''}${fmt(p.price)}`;
-  $('#pmDesc').textContent = p.ona.desc;
-  $('#pmSizes').innerHTML = p.sizes ? p.sizes.map((s) => { const l = p.stock?.[s] ?? 0; return `<button aria-pressed="false" data-size="${s}" ${l <= 0 ? 'disabled' : ''}>${s}${l > 0 && l <= low() ? `<i>${l}</i>` : ''}</button>`; }).join('') + '<span class="pm-stock" id="pmStock"></span>' : '';
-  if (!p.sizes && (p.stock?.one ?? 0) <= 0) chosen = null;
-  $('#pmFine').innerHTML = p.garment ? '<button class="link" id="pmTry">obejrzyj na lalce w 3D →</button>' : 'zwrot 14 dni · wysyłka 48 h';
-  updatePm();
-  $('#pModal').hidden = false; lock(true);
+/* ============ nawigacja kategorii (w nagłówku) ============ */
+function renderNav() {
+  const all = visible(), r = parse();
+  const cats = CATEGORIES.filter((c) => all.some((p) => p.cat === c));
+  const cur = r.cat || (r.product ? byId(r.product)?.cat : null);
+  $('#nav').innerHTML = `<a href="#/" class="${!cur && !r.info ? 'on' : ''}">wszystko</a>${cats.map((c) => `<a href="#/c/${c}" class="${cur === c ? 'on' : ''}">${c}</a>`).join('')}`;
 }
-function updatePm() {
-  const sold = current && total(current) <= 0, b = $('#pmAdd');
-  b.disabled = !chosen || sold;
-  b.textContent = sold ? 'wyprzedane' : chosen ? `dodaj do koszyka · ${fmt(current.price)}` : 'wybierz rozmiar';
-  const ps = $('#pmStock'); if (ps && chosen) { const l = current.stock?.[chosen] ?? 0; ps.textContent = l <= low() ? `zostało ${l} szt.` : ''; }
-}
-$('#pmSizes').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-size]'); if (!b || b.disabled) return;
-  $$('#pmSizes button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); chosen = b.dataset.size; updatePm();
-});
-$('#pmAdd').addEventListener('click', () => {
-  if (!current || !chosen) return;
-  cart.add(current.id, chosen === 'one' ? null : chosen); closeModals();
-  toast(`${current.ona.name} w koszyku`, { label: 'zobacz koszyk', fn: () => cart.open(true) });
-});
-$('#pModal').addEventListener('click', (e) => { if (e.target.closest('#pmTry')) { closeModals(); openTryon(current.id); } });
-function closeModals() { $$('.modal').forEach((m) => (m.hidden = true)); if (tryon.hidden) lock(false); }
-$$('[data-close]').forEach((el) => el.addEventListener('click', closeModals));
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || cart.isOpen()) return;
-  if (!$('#pModal').hidden || !$('#sizeModal').hidden) return closeModals();
-  if (!tryon.hidden) return closeTryon();
-  cart.open(false);
-});
-window.addEventListener('d12:open', (e) => { const p = byId(e.detail); if (p?.garment) openTryon(p.id); else openProduct(e.detail); });
-$('#sizeGuideBtn').addEventListener('click', () => { $('#sizeModal').hidden = false; lock(true); });
 
-/* ============ countdowns / misc ============ */
-function countdowns() {
-  const target = new Date(LOCKED.ona.date).getTime();
-  let s = Math.max(0, (target - Date.now()) / 1000);
-  const d = Math.floor(s / 86400); s -= d * 86400; const h = Math.floor(s / 3600); s -= h * 3600; const m = Math.floor(s / 60); const sec = Math.floor(s - m * 60);
-  const pad = (n) => String(n).padStart(2, '0');
-  $$('[data-countdown]').forEach((el) => (el.textContent = `${d}d ${pad(h)}:${pad(m)}`));
-  const b = $$('#cd02 b'); if (b.length) { b[0].textContent = d; b[1].textContent = pad(h); b[2].textContent = pad(m); b[3].textContent = pad(sec); }
+/* ============ widok: sklep ============ */
+function tile(p, i) {
+  const l = left(p), sib = same(p);
+  const tag = l <= 0 ? 'wyprzedane' : p.isNew ? 'nowość' : p.compareAt ? 'promocja' : '';
+  return `<a class="tile rv${l <= 0 ? ' sold' : ''}${p.img2 ? ' has2' : ''}" href="#/p/${esc(p.id)}">
+    <span class="t-img">
+      ${img(thumb(p.img), p.ona.name, 't-a', i > 3)}
+      ${p.img2 ? img(p.img2, '', 't-b') : ''}
+      ${tag ? `<i class="t-tag${tag === 'wyprzedane' ? ' out' : ''}">${tag}</i>` : ''}
+    </span>
+    <span class="t-meta">
+      <b>${esc(p.ona.name)}</b>
+      <span class="t-p">${p.compareAt ? `<s>${fmt(p.compareAt)}</s>` : ''}${fmt(p.price)}</span>
+      <span class="t-c">${sib.length > 1 ? sib.map((x) => `<i style="--c:${swatch(x.color)}" class="${x.id === p.id ? 'on' : ''}"></i>`).join('') : ''}${esc(p.color || '')}</span>
+    </span>
+  </a>`;
 }
-$$('[data-sub]').forEach((f) => f.addEventListener('submit', (e) => {
-  e.preventDefault(); f.parentElement.querySelector('.sub-msg').textContent = 'jesteś na liście ✶ dostaniesz drop 02 24 h wcześniej.'; f.reset();
-}));
 
-/* ============ init ============ */
-function renderAll() {
-  const h = location.hash.slice(1);
-  if (!byId(pdp.id)) pdp.id = byId(h)?.garment ? h : wearables()[0]?.id;
-  if (!booted && byId(h)?.garment) { booted = true; openTryon(h); } booted = true;
-  renderPdp(); renderBoxes(); countdowns();
-  $$('[data-free]').forEach((el) => (el.textContent = fmt(CATALOG.settings.freeShipFrom)));
+const PALM = '<svg class="palm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 9.2c-.2 4.4.4 8.6 2 12.6l-1.4.4C11.6 18.2 11 14 11.2 9.3z"/><path d="M12 9.6C9.6 6.8 6.4 6 3 7.4c2.6-.3 5 .6 6.6 2.4C7 9.4 4.6 10.6 3 13c2.2-1.6 5-2.4 8.2-2.4z"/><path d="M12.2 9.4c1.6-3.4 4.8-5 8.8-4.4-2.6.5-4.6 1.8-5.8 3.6 2.8-.6 5.4.2 7.8 2.4-2.6-1-5.4-1.2-8.6-.4z"/><path d="M11.6 9.4C11 6.6 9.2 4.4 6 3c2.4.2 4.4 1.4 5.6 3.2.4-2 1.6-3.8 3.8-5-1.4 1.6-2.2 3.6-2.4 6.2z"/></svg>';
+const split = (w) => [...w].map((ch, i) => `<span style="--i:${i}">${ch}</span>`).join('');
+function hero() {
+  return `<section class="hero" id="hero">
+    <h1 class="hw hw-1" aria-label="palm flare"><span class="hw-in" aria-hidden="true">${split('palm')}</span></h1>
+    <a class="hi hi-1 rv" href="#/p/jeans-black" aria-label="palm flare jeans — czarne">
+      ${img('assets/img/look/look-2.webp', 'palm flare jeans — tył z palmami', 'hi-a', false)}<img class="fi hi-b" src="assets/img/p/jeans-duo-back.webp" alt="" decoding="async">
+      <span class="hi-cap">01 — tył</span></a>
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 100 100"><defs><path id="bc" d="M50 50m-38 0a38 38 0 1 1 76 0a38 38 0 1 1-76 0"/></defs><text><textPath href="#bc" textLength="238" lengthAdjust="spacing">palm flare · drop 01 · e12e · </textPath></text></svg>${PALM}</span>
+    <a class="hi hi-2 rv" href="#/p/jeans-pink" aria-label="palm flare jeans — różowe">
+      ${img('assets/img/look/look-1.webp', 'palm flare jeans — czarne i różowe', 'hi-a', false)}<img class="fi hi-b" src="assets/img/p/jeans-duo-front.webp" alt="" decoding="async">
+      <span class="hi-cap">02 — przód</span></a>
+    <p class="hw hw-2" aria-hidden="true"><span class="hw-in">${split('flare')}</span></p>
+  </section>`;
 }
-async function loadCatalog() {
+
+function renderGrid(cat, instant) {
+  const all = visible();
+  if (cat && !CATEGORIES.includes(cat)) cat = null;
+  let list = cat ? all.filter((p) => p.cat === cat) : all;
+  if (query) list = list.filter((p) => (p.ona.name + ' ' + p.ona.kicker + ' ' + (p.cat || '') + ' ' + (p.color || '')).toLowerCase().includes(query));
+  if (sort) list = [...list].sort((a, b) => (sort === 1 ? a.price - b.price : b.price - a.price));
+  document.title = cat ? `${cat} — e12e` : 'e12e';
+  const home = !cat && !query;
+  $('#view').innerHTML = `
+    ${home ? hero() : ''}
+    <section class="shop">
+      <div class="sec">
+        <h2>${query ? `szukasz: „${esc(query)}”` : esc(cat || 'wszystko')}<sup>${list.length}</sup></h2>
+        <button type="button" class="sortbtn" id="sortBtn"><span>sortuj</span> ${SORTS[sort]}</button>
+      </div>
+      ${list.length ? `<div class="grid">
+        ${list.map(tile).join('')}
+        ${home ? `<div class="tile soon rv"><span class="t-img"><span class="soon-in"><b>drop 02</b><span data-cd></span></span></span>
+          <span class="t-meta"><b>wkrótce</b><span class="t-p">13.12</span></span></div>` : ''}
+      </div>` : `<p class="empty">nic tu nie ma. <a href="#/" class="ul" id="clearQ">pokaż wszystko</a></p>`}
+    </section>`;
+  countdown($('[data-cd]'));
+  reveal($('#view'), instant);
+  markLoaded();
+  requestAnimationFrame(() => $('#hero')?.classList.add('go'));
+}
+
+/* ============ widok: info ============ */
+function sizeTable(key) {
+  const g = SIZE_GUIDE[key]; if (!g) return '';
+  return `<div class="st"><p class="st-t">${esc(g.title)}</p>
+    <div class="st-wrap"><table><thead><tr>${g.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+    <tbody>${g.rows.map((r) => `<tr>${r.map((v, i) => `<td>${i ? String(v).replace('.', ',') : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="st-n">${esc(g.note)} wymiary w cm, mierzone na płasko, ±1 cm.</p></div>`;
+}
+
+function renderInfo() {
+  document.title = 'info — e12e';
+  const st = CATALOG.settings || {};
+  const ship = (st.shipping || []).map((m) => `<li><span>${esc(m.name?.ona || m.id)}<small>${esc(m.eta?.ona || m.eta || '')}</small></span><span>${fmt(m.price)}</span></li>`).join('');
+  const pay = (st.payments || []).map((m) => `<li><span>${esc(m.name?.ona || m.name || m.id)}</span><span>${m.fee ? '+ ' + fmt(m.fee) : 'bez opłat'}</span></li>`).join('');
+  const sec = [['dostawa', 'dostawa'], ['platnosci', 'płatności'], ['zwroty', 'zwroty'], ['rozmiary', 'tabela rozmiarów'], ['kontakt', 'kontakt']];
+  $('#view').innerHTML = `
+    <section class="info">
+      <aside class="info-nav rv"><h1>info</h1>${sec.map(([id, t]) => `<a href="#/info" data-to="${id}">${t}</a>`).join('')}</aside>
+      <div class="info-body">
+        <article id="i-dostawa" class="rv"><h2>dostawa</h2>
+          <p>wysyłamy w ciągu 48 h od zaksięgowania płatności (dni robocze). darmowa dostawa od ${fmt(st.freeShipFrom || 300)}. numer przesyłki dostaniesz mailem.</p>
+          ${ship ? `<ul class="info-list">${ship}</ul>` : ''}</article>
+        <article id="i-platnosci" class="rv"><h2>płatności</h2>
+          <p>blik, karta, szybki przelew albo za pobraniem.</p>${pay ? `<ul class="info-list">${pay}</ul>` : ''}</article>
+        <article id="i-zwroty" class="rv"><h2>zwroty</h2>
+          <p>masz 14 dni na zwrot bez podawania przyczyny. rzeczy muszą być nienoszone, nieprane i z metkami. napisz do nas z numerem zamówienia — odeślemy instrukcję. pieniądze wracają w ciągu 14 dni od odebrania paczki.</p></article>
+        <article id="i-rozmiary" class="rv"><h2>tabela rozmiarów</h2>
+          <p>wszystkie wymiary podajemy w centymetrach, mierzone na płasko. porównaj je z rzeczą, która dobrze na tobie leży.</p>
+          ${sizeTable('jeansy')}${sizeTable('gora')}${sizeTable('spodnie')}</article>
+        <article id="i-kontakt" class="rv"><h2>kontakt</h2>
+          <p><a href="mailto:kontakt@e12e.pl" class="ul">kontakt@e12e.pl</a> — odpisujemy w ciągu 24 h w dni robocze.</p></article>
+      </div>
+    </section>`;
+  reveal($('#view'));
+  const io2 = new IntersectionObserver((ens) => ens.forEach((en) => { if (en.isIntersecting) $$('.info-nav a').forEach((a) => a.classList.toggle('on', 'i-' + a.dataset.to === en.target.id)); }), { rootMargin: '-30% 0px -60% 0px' });
+  $$('.info-body article').forEach((a) => io2.observe(a));
+  if (infoJump) { const t = infoJump; infoJump = null; setTimeout(() => $('#i-' + t)?.scrollIntoView({ behavior: 'smooth' }), 250); }
+}
+let infoJump = null;
+
+/* ============ panel: tabela rozmiarów ============ */
+function openGuide(key) {
+  const d = document.createElement('div');
+  d.className = 'guide'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'tabela rozmiarów');
+  d.innerHTML = `<div class="g-bg"></div><div class="g-panel"><div class="g-head"><p>tabela rozmiarów</p><button type="button" class="g-x" aria-label="zamknij">×</button></div>
+    <div class="g-body">${sizeTable(key)}
+      <div class="g-how"><p class="st-t">jak mierzyć</p><p>połóż na płasko dobrze dopasowaną rzecz i zmierz: pas — prosto od krawędzi do krawędzi ×2, biodra — 18 cm poniżej pasa, nogawka — od kroku do dołu.</p></div>
+      <a href="#/info" class="ul g-all" data-to="rozmiary">wszystkie tabele →</a></div></div>`;
+  const close = () => { d.classList.remove('open'); document.documentElement.classList.remove('lock'); removeEventListener('keydown', key2); setTimeout(() => d.remove(), 500); };
+  const key2 = (e) => { if (e.key === 'Escape') close(); };
+  d.addEventListener('click', (e) => { if (e.target.closest('.g-bg, .g-x')) close(); if (e.target.closest('.g-all')) { infoJump = 'rozmiary'; close(); } });
+  addEventListener('keydown', key2);
+  document.body.appendChild(d); document.documentElement.classList.add('lock');
+  requestAnimationFrame(() => d.classList.add('open'));
+}
+
+/* ============ widok: produkt ============ */
+let current = null, chosen = null, addedT;
+
+function renderProduct(id, instant) {
+  const p = byId(id);
+  if (!p || p.hidden) { location.replace('#/'); return; }
+  current = p; chosen = null;
+  document.title = `${p.ona.name} — ${p.color} — e12e`;
+  const l = left(p), imgs = imgsOf(p), sib = same(p);
+  const sizes = p.sizes ? `<div class="pd-sizes${p.sizes.length === 5 ? ' five' : ''}" role="radiogroup" aria-label="rozmiar">${p.sizes.map((s) => {
+    const n = left(p, s);
+    return `<button type="button" role="radio" aria-checked="false" data-size="${s}" ${n <= 0 ? 'disabled' : ''}>${s}${n > 0 && n <= low() ? '<i title="ostatnie sztuki"></i>' : ''}</button>`;
+  }).join('')}</div>` : '';
+  const more = visible().filter((x) => x.id !== p.id && x.cat === p.cat).concat(visible().filter((x) => x.cat !== p.cat)).slice(0, 4);
+  $('#view').innerHTML = `
+    <section class="pdp">
+      <div class="pd-gal${imgs.length % 2 ? ' odd' : ''}" id="gal">${imgs.map((src, i) => `<button type="button" class="pd-shot${/\/look\//.test(src) ? ' look' : ''}" data-zoom="${i}" aria-label="powiększ zdjęcie ${i + 1}">${img(src, `${p.ona.name} — zdjęcie ${i + 1}`, '', i > 1)}</button>`).join('')}</div>
+      <p class="pd-dots" aria-hidden="true">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</p>
+      <aside class="pd-info">
+        <p class="pd-crumbs"><a href="#/" class="ul">e12e</a> / <a href="#/c/${esc(p.cat)}" class="ul">${esc(p.cat)}</a></p>
+        <h1>${esc(p.ona.name)}</h1>
+        <p class="pd-price">${p.compareAt ? `<s>${fmt(p.compareAt)}</s>` : ''}${fmt(p.price)}</p>
+        <div class="pd-color"><span>kolor — ${esc(p.color || '')}</span>${sib.length > 1 ? `<span class="sw">${sib.map((x) => `<a href="#/p/${esc(x.id)}" class="${x.id === p.id ? 'on' : ''}" style="--c:${swatch(x.color)}" aria-label="${esc(x.color)}" title="${esc(x.color)}"></a>`).join('')}</span>` : ''}</div>
+        ${p.sizes ? `<div class="pd-lbl"><span>rozmiar <em id="pdSel"></em></span>${guideFor(p.cat) ? `<button type="button" class="ul" id="guideBtn">tabela rozmiarów</button>` : ''}</div>${sizes}` : '<div class="pd-lbl"><span>rozmiar uniwersalny</span></div>'}
+        <button type="button" class="pd-add${!p.sizes && l > 0 ? ' ready' : ''}" id="pdAdd" ${l <= 0 ? 'disabled' : ''}><span>${l <= 0 ? 'wyprzedane' : p.sizes ? 'wybierz rozmiar' : 'dodaj do koszyka'}</span></button>
+        <p class="pd-note">${l > 0 && l <= low() * 2 ? '<i></i>zostało kilka sztuk · ' : ''}wysyłka w 48 h</p>
+        <div class="acc">
+          <details open><summary>opis</summary><div><p>${esc(p.ona.desc || '')}</p><p class="mute">${esc(p.ona.kicker || '')}</p></div></details>
+          <details><summary>dostawa i zwroty</summary><div><p>wysyłka w 48 h · darmowa od ${fmt(CATALOG.settings?.freeShipFrom || 300)}. zwrot 14 dni.</p></div></details>
+        </div>
+      </aside>
+    </section>
+    ${more.length ? `<section class="shop more"><div class="sec"><h2>może też</h2></div><div class="grid">${more.map(tile).join('')}</div></section>` : ''}`;
+  reveal($('#view'), instant);
+  markLoaded();
+  // kropki galerii na telefonie (poziome przewijanie)
+  const gal = $('#gal');
+  gal.addEventListener('scroll', () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); $$('.pd-dots i').forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
+}
+
+function pickSize(s) {
+  chosen = s;
+  $$('.pd-sizes button').forEach((b) => { const on = b.dataset.size === s; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  const sel = $('#pdSel'); if (sel) sel.textContent = '— ' + s;
+  const b = $('#pdAdd'); b.classList.remove('done'); b.querySelector('span').textContent = `dodaj do koszyka — ${s}`; b.classList.add('ready');
+}
+
+function addCurrent() {
+  const p = current; if (!p) return;
+  const sz = $('.pd-sizes');
+  if (p.sizes && !chosen) { sz.classList.remove('nudge'); void sz.offsetWidth; sz.classList.add('nudge'); return; }
+  if (left(p, chosen) <= 0) return toast('tego rozmiaru już nie ma');
+  cart.add(p.id, chosen);
+  const b = $('#pdAdd'), span = b.querySelector('span'), label = span.textContent;
+  b.classList.add('done'); span.textContent = 'dodano do koszyka';
+  clearTimeout(addedT); addedT = setTimeout(() => { if (b.isConnected) { b.classList.remove('done'); span.textContent = label; } }, 1700);
+  toast(`${p.ona.name} · ${p.color}${chosen ? ' · ' + chosen : ''}`, { label: 'koszyk', fn: () => cart.open(true) });
+}
+
+/* ============ powiększenie zdjęcia ============ */
+function zoom(i) {
+  const imgs = imgsOf(current); let k = i;
+  const z = document.createElement('div');
+  z.className = 'zoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', 'zdjęcie');
+  z.innerHTML = `<img alt=""><button type="button" class="z-x" aria-label="zamknij">zamknij</button>${imgs.length > 1 ? '<button type="button" class="z-n prev" aria-label="poprzednie">←</button><button type="button" class="z-n next" aria-label="następne">→</button>' : ''}<p class="z-c"></p>`;
+  const show = () => { const im = z.querySelector('img'); im.classList.remove('ld'); im.src = imgs[k]; im.onload = () => im.classList.add('ld'); z.querySelector('.z-c').textContent = `${k + 1} / ${imgs.length}`; };
+  const close = () => { z.classList.remove('open'); document.documentElement.classList.remove('lock'); removeEventListener('keydown', key); setTimeout(() => z.remove(), 350); };
+  const key = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') { k = (k + 1) % imgs.length; show(); } if (e.key === 'ArrowLeft') { k = (k - 1 + imgs.length) % imgs.length; show(); } };
+  z.addEventListener('click', (e) => {
+    const n = e.target.closest('.z-n'); if (n) { k = (k + (n.classList.contains('next') ? 1 : -1) + imgs.length) % imgs.length; return show(); }
+    close();
+  });
+  addEventListener('keydown', key);
+  document.body.appendChild(z); show();
+  document.documentElement.classList.add('lock');
+  requestAnimationFrame(() => z.classList.add('open'));
+}
+
+/* ============ zdarzenia ============ */
+$('#view').addEventListener('click', (e) => {
+  const s = e.target.closest('.pd-sizes button'); if (s && !s.disabled) return pickSize(s.dataset.size);
+  if (e.target.closest('#pdAdd')) return addCurrent();
+  const z = e.target.closest('[data-zoom]'); if (z && matchMedia('(min-width:761px)').matches) return zoom(+z.dataset.zoom);
+  if (e.target.closest('#heroDown')) return $('.shop')?.scrollIntoView({ behavior: 'smooth' });
+  if (e.target.closest('#guideBtn')) return openGuide(guideFor(current?.cat));
+  const to = e.target.closest('.info-nav a'); if (to) { e.preventDefault(); return $('#i-' + to.dataset.to)?.scrollIntoView({ behavior: 'smooth' }); }
+  if (e.target.closest('#sortBtn')) { sort = (sort + 1) % SORTS.length; return renderGrid(parse().cat, true); }
+  if (e.target.closest('#clearQ')) { query = ''; $('#search').value = ''; document.body.classList.remove('searching'); }
+});
+document.addEventListener('click', (e) => { if (e.target.closest('[data-soon]')) { e.preventDefault(); toast('wkrótce'); } });
+
+// wyszukiwarka: ikona rozwija pole
+$('#searchBtn').addEventListener('click', () => {
+  const on = document.body.classList.toggle('searching');
+  if (on) setTimeout(() => $('#search').focus(), 60); else if (!$('#search').value) { query = ''; }
+});
+let qT;
+$('#search').addEventListener('input', (e) => {
+  clearTimeout(qT);
+  qT = setTimeout(() => { query = e.target.value.trim().toLowerCase(); if (document.body.dataset.view !== 'grid' || parse().cat) location.hash = '#/'; else renderGrid(null, true); }, 180);
+});
+$('#search').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.value = ''; query = ''; document.body.classList.remove('searching'); if (document.body.dataset.view === 'grid') renderGrid(parse().cat, true); } });
+$('#searchForm').addEventListener('submit', (e) => { e.preventDefault(); $('#search').blur(); });
+
+// nagłówek: kompaktowy po przewinięciu, chowa się przy przewijaniu w dół
+let lastY = 0;
+addEventListener('scroll', () => {
+  const y = scrollY;
+  document.body.classList.toggle('scrolled', y > 10);
+  if (y > 220 && y > lastY + 4 && !document.body.classList.contains('searching')) document.body.classList.add('hd-hide');
+  else if (y < lastY - 4 || y < 220) document.body.classList.remove('hd-hide');
+  lastY = y;
+}, { passive: true });
+
+/* ============ router ============ */
+function parse() {
+  const m = location.hash.match(/^#\/p\/([\w-]+)/), c = location.hash.match(/^#\/c\/([\w-]+)/);
+  return { product: m?.[1] || null, cat: c ? decodeURIComponent(c[1]) : null, info: location.hash === '#/info' };
+}
+function render(instant) {
+  const r = parse();
+  if (r.product) renderProduct(r.product, instant); else if (r.info) renderInfo(); else renderGrid(r.cat, instant);
+  document.body.dataset.view = r.product ? 'product' : r.info ? 'info' : 'grid';
+  renderNav();
+}
+function route() {
+  const v = $('#view'), toShop = !parse().product && !parse().info && document.body.dataset.view === 'grid';
+  if (reduce || !v.innerHTML) { render(); scrollTo(0, 0); return; }
+  v.classList.add('out');
+  setTimeout(() => { render(); if (!toShop) scrollTo(0, 0); v.classList.remove('out'); }, 160);
+}
+addEventListener('hashchange', route);
+
+async function loadCatalog(first = false) {
   try {
-    const c = await api.getCatalog();
-    CATALOG = { ...c, products: c.products.map(withSeed) };
-    renderAll(); cart.refresh();
-  } catch (e) { console.warn('katalog: używam danych startowych', e); }
+    CATALOG = await api.getCatalog();
+    cart.refresh();
+    if (!first && !chosen) { const y = scrollY; render(true); scrollTo(0, y); }
+  } catch (e) { console.warn('katalog: dane startowe', e); }
 }
-let booted = false;
-renderAll();
-setInterval(countdowns, 1000);
-// hero 3D
-// telefon: lekki kolaż zamiast czaszki 3D (bez ładowania three.js na starcie)
-if (matchMedia('(max-width:860px)').matches) {
-  const hc = document.createElement('div');
-  hc.className = 'hero-col';
-  hc.innerHTML = `<span class="hc-glow"></span>
-    <span class="hc-word frak" aria-hidden="true">dead</span>
-    <button class="hc-item hc-plaid" data-tryon="plaid" aria-label="Przymierz Kratkę Wdowy"><img src="assets/img/m/hoodie-plaid.webp" alt="" fetchpriority="high"></button>
-    <button class="hc-item hc-stars" data-tryon="stars" aria-label="Przymierz Gwiazdkową Trumnę"><img src="assets/img/m/hoodie-stars.webp" alt="" fetchpriority="high"></button>
-    <img class="hc-skull" src="assets/img/m/skull-white.webp" alt="">
-    <img class="hc-st a" src="assets/img/m/star-pink.webp" alt=""><img class="hc-st b" src="assets/img/m/star-pink.webp" alt=""><img class="hc-st c" src="assets/img/m/star-pink.webp" alt="">
-    <button class="hc-stamp" data-tryon aria-label="Przymierz na lalce 3D">
-      <svg viewBox="0 0 100 100" aria-hidden="true"><defs><path id="hcC" d="M50 50m-38 0a38 38 0 1 1 76 0a38 38 0 1 1-76 0"/></defs>
-      <text><textPath href="#hcC">przymierz na lalce ✶ 3D ✶ przymierz na lalce ✶ 3D ✶</textPath></text></svg><b>3D</b></button>`;
-  $('#heroCanvas').replaceWith(hc);
-  $('.hero').classList.add('static');
-} else {
-  import('./hero.js').then(({ createHero }) => createHero($('#heroCanvas'))).then(() => $('.hero').classList.add('live')).catch((e) => console.warn('hero 3D', e));
-}
-reveal();
-loadCatalog();
-window.addEventListener('d12:ordered', loadCatalog);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) loadCatalog(); });
+// start: najpierw katalog (stany, ceny z panelu), potem pierwszy widok — maks. 1,2 s czekania
+Promise.race([loadCatalog(true), new Promise((r) => setTimeout(r, 1200))]).then(route);

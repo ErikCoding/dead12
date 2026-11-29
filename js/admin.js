@@ -1,4 +1,4 @@
-// dead12 — Kostnica (panel admina): pulpit, zamówienia, kody, produkty, ustawienia.
+// e12e — Kostnica (panel admina): pulpit, zamówienia, kody, produkty, ustawienia.
 import * as api from './api.js';
 import { STATUSES } from './core.js';
 
@@ -28,7 +28,7 @@ async function guard(p) {
 async function showLogin() {
   $('#app').hidden = true; $('#login').hidden = false;
   const b = await api.backend();
-  $('#loginHint').innerHTML = b === 'server' ? 'połączono z serwerem sklepu' : 'tryb lokalny (bez serwera) — dane w tej przeglądarce, hasło: <code>dead12admin</code>';
+  $('#loginHint').innerHTML = b === 'server' ? 'połączono z serwerem sklepu' : 'tryb lokalny (bez serwera) — dane w tej przeglądarce, hasło: <code>e12eadmin</code>';
   setTimeout(() => $('#pw').focus(), 50);
 }
 $('#loginForm').addEventListener('submit', async (e) => {
@@ -241,7 +241,7 @@ function openOrder(id) {
     </div>
     <section class="d-sec"><h4>klient</h4>
       <p><b>${esc(c.name)}</b><br>${esc(c.street)}<br>${esc(c.zip)} ${esc(c.city)}</p>
-      <p><a href="mailto:${esc(c.email)}?subject=${encodeURIComponent('dead12 · zamówienie ' + o.id)}">${esc(c.email)}</a> · <a href="tel:${esc(c.phone.replace(/\s/g, ''))}">${esc(c.phone)}</a>${c.newsletter ? ' · <span class="tag">newsletter</span>' : ''}</p>
+      <p><a href="mailto:${esc(c.email)}?subject=${encodeURIComponent('e12e · zamówienie ' + o.id)}">${esc(c.email)}</a> · <a href="tel:${esc(c.phone.replace(/\s/g, ''))}">${esc(c.phone)}</a>${c.newsletter ? ' · <span class="tag">newsletter</span>' : ''}</p>
       <button class="btn ghost sm" data-copy="${esc(`${c.name}\n${c.street}\n${c.zip} ${c.city}\n${c.phone}`)}">kopiuj adres</button>
     </section>
     <section class="d-sec"><h4>pozycje</h4>
@@ -285,18 +285,18 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { drawer(f
 
 function printSlip(o) {
   $('#slip').innerHTML = `<div class="slip-in">
-    <img src="assets/img/logo-color.png" alt="dead12"><h1>${esc(o.id)}</h1><p>${dt(o.createdAt)}</p>
+    <span class="slip-wm">e12e</span><h1>${esc(o.id)}</h1><p>${dt(o.createdAt)}</p>
     <h2>odbiorca</h2><p><b>${esc(o.customer.name)}</b><br>${esc(o.customer.street)}<br>${esc(o.customer.zip)} ${esc(o.customer.city)}<br>${esc(o.customer.phone)}</p>
     <h2>dostawa</h2><p>${esc(o.shipping.name)}${o.shipping.locker ? ' · ' + esc(o.shipping.locker) : ''}</p>
     <table>${o.items.map((i) => `<tr><td>☐</td><td>${esc(i.name?.ona || i.id)}</td><td>${i.size || 'one'}</td><td>×${i.q}</td></tr>`).join('')}</table>
-    <p class="thx">dzięki, że wybrałaś/eś dead12 ♥ do zobaczenia zza grobu.</p></div>`;
+    <p class="thx">dzięki, że wybrałaś/eś e12e ♥ do zobaczenia zza grobu.</p></div>`;
   window.print();
 }
 async function exportCSV() {
   const csv = await guard(A.exportCSV());
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `dead12-zamowienia-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  a.download = `e12e-zamowienia-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
@@ -446,14 +446,14 @@ async function poll() {
     const top = list[0]?.id;
     if (lastTopId && top && top !== lastTopId) {
       const fresh = list.filter((o) => !orders.some((x) => x.id === o.id) && !o.demo);
-      if (fresh.length) { toast(`🔔 nowe zamówienie ${fresh[0].id} · ${zl(fresh[0].totals.total)}`); document.title = `(${fresh.length}) Kostnica · panel dead12`; }
+      if (fresh.length) { toast(`🔔 nowe zamówienie ${fresh[0].id} · ${zl(fresh[0].totals.total)}`); document.title = `(${fresh.length}) Kostnica · panel e12e`; }
     }
     lastTopId = top; orders = list;
     if (view === 'orders') renderOrders();
     if (view === 'dash') loadDash();
   } catch { /* offline */ }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'Kostnica · panel dead12'; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'Kostnica · panel e12e'; });
 
 /* ============ boot ============ */
 async function boot() {

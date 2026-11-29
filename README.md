@@ -1,4 +1,4 @@
-# dead12 — sklep + przymierzalnia 3D + panel „Kostnica”
+# e12e — sklep + panel
 
 ## Start (pełny sklep z bazą zamówień)
 
@@ -11,42 +11,41 @@ ADMIN_PASSWORD=mojetajnehaslo node server.mjs  # własne hasło admina (zalecane
 PORT=8080 node server.mjs                      # inny port
 ```
 
-- sklep: http://localhost:8012 (konkretny model: `/#stars`, `/#plaid`)
-- panel admina: http://localhost:8012/admin — domyślne hasło `dead12admin` (tylko do testów!)
+- sklep: http://localhost:8012 (produkt: `/#/p/stars`, kategoria: `/#/c/bluzy`)
+- panel admina: http://localhost:8012/admin — domyślne hasło `e12eadmin` (tylko do testów!)
 - baza: `data/db.json` (tworzy się sama, jest w `.gitignore`)
 
 Tryb bez serwera: jeśli stronę wrzucisz na zwykły hosting statyczny (albo `python3 -m http.server`),
 sklep i panel przełączą się w **tryb lokalny** — dane trzymane w przeglądarce (localStorage), tylko do demo.
 Panel pokazuje w lewym dolnym rogu, w jakim trybie działa.
 
-## Strona główna
+## Strona
 
-- **hero** — czaszka z piszczelami z logo jako bryła 3D (lak z opalizacją), orbitujące gwiazdki, da się nią zakręcić (`js/hero.js`)
-- **nagłówek** — większe logo, bez paska z przewijanym tekstem; na desktopie info o darmowej dostawie obok koszyka
-- **drop 01 w trumienkach** — każdy produkt w stojącej trumience-gablocie: lakierowana rama z głębią, w środku pikowana
-  satyna, szklane wieko uchyla się po najechaniu, pod spodem chromowana tabliczka z nazwą. Trumienka przechyla się za kursorem.
-  W środku stoi lalka w danej bluzie — można ją obracać palcem/myszką; tapnięcie (albo „przymierz na lalce”) otwiera
-  przymierzalnię z tą bluzą. Drop 02 to zamknięta trumna z taśmą i odliczaniem. Wszystkie gabloty rysuje jeden renderer
-  i jedna lalka (`js/boxes.js`), a lalka ładuje się dopiero, gdy gabloty zbliżają się do ekranu
-- lalka: `assets/model/doll-lite.glb` (3,1 MB, lżejsza tekstura)
-- **po zakupie** — czarne pudełko wysyłkowe dead12: produkty wpadają do środka, wieko się zamyka, różowa taśma,
-  naklejka z numerem zamówienia i kodem kreskowym, wybuch gwiazdek (`js/celebrate.js`, `css/celebrate.css`).
-  Tapnięcie / Esc pomija; przy „ogranicz ruch” od razu zamknięte pudełko
+Styl: plain — biel, czerń, Helvetica, dużo powietrza. Róż z metki (fuksja) jako akcent: kropka przy znaku e12e, licznik koszyka,
+podkreślenie aktywnej kategorii, „nowość”, wybrany kolor, najechanie na przycisk „dodaj do koszyka”, pasek darmowej dostawy.
+Strona główna zaczyna się od lookbooku (dwa zdjęcia z modelami). Karta produktu: galeria w pionie (na telefonie przewijana
+w bok z kropkami), kropki kolorów do przełączania wersji, rozwijane „opis” i „dostawa i zwroty”, powiększanie zdjęć (desktop).
+Animacje: przenikanie widoków, miękkie pojawianie się obrazków i kafli, tył produktu po najechaniu, nagłówek zmniejsza się
+i chowa przy przewijaniu, rysowane podkreślenia, koszyk wysuwa się z kolejno wjeżdżającymi pozycjami, znaczek ✓ po zamówieniu.
 
-## Przymierzalnia 3D
+Zdjęcia produktów: `assets/img/p/` (rozjaśnione tło, WebP 1000 px), zdjęcia z modelami: `assets/img/look/`.
+Produkt może mieć `gallery: [...]` — dodatkowe zdjęcia w karcie produktu.
 
-W oknie przymierzalni lalka na stojaku ma na sobie wybraną bluzę (bez przełączania na inny model — wchodzisz w konkretny produkt).
-Przeciągnięcie obraca ją o 360°, przyciski przód / bok / tył, kółko myszy / podwójne kliknięcie / ⤢ przybliża
-(kółko nad lalką nie przewija strony pod spodem). Bluza jest budowana w przeglądarce z kawałków (korpus, rękawy dopasowane
-do pozy lalki, kaptur, ściągacze, zamek, sznurki), a nadruk na przodzie to zdjęcie produktu rzutowane na korpus.
+**Tabele rozmiarów** są w `js/products.js` (`SIZE_GUIDE`: jeansy, bluzy i koszulki, dresy i szorty) — wymiary w cm są przykładowe,
+podmień je na wymiary z produkcji. W karcie produktu „tabela rozmiarów” otwiera panel z tabelą dla danej kategorii,
+wszystkie tabele są też na stronie `#/info`.
 
-Nowa bluza w 3D = obiekt `garment` w `js/products.js`:
-`front: [x0, y0, x1, y1]` (prostokąt przodu na zdjęciu PNG), `zip` (x zamka), kolory `sleeve`, `rib`, `hood`,
-opcjonalnie `pattern: [x0, y0, x1, y1]` (kawałek wzoru, np. kraty, powielany na boki) i `backLogo`.
-Produkty bez `garment` (np. naklejki) pokazują się w pudełku jako obracająca się karta ze zdjęciem.
+- `#/` i `#/c/<kategoria>` — lookbook + siatka produktów (kategorie w nagłówku, sortowanie po cenie, wyszukiwarka pod lupą) + kafel drop 02 z odliczaniem
+- `#/info` — dostawa, płatności, zwroty, tabele rozmiarów, kontakt (spis po lewej podświetla bieżącą sekcję)
+- `#/p/<id>` — karta produktu: przód/tył, rozmiary (kropka = ostatnie sztuki), „dodaj do koszyka” (na telefonie przyklejony do dołu),
+  kolor/wysyłka/zwrot i „może też” z podobnymi produktami
+- nowe zamówienia mają numery `E12-…`; domyślne hasło panelu: `e12eadmin`
 
-Nowa bluza z `garment` od razu pojawia się w pudełku na lalce — nic nie trzeba wypiekać.
-(Opcjonalnie `tools/bake.html` eksportuje samą bluzę jako GLB, np. do social mediów.)
+**Produkty przykładowe.** W katalogu (`js/products.js`) są przykładowe pozycje (`sample: true`) z grafikami w `assets/img/stock/`
+— płaskie ujęcia ubrań generowane skryptem `python3 tools/stock.py`. Służą do podglądu sklepu: podmień `img` / `img2` na prawdziwe
+zdjęcia (najlepiej PNG/WebP z przezroczystym tłem, pion 4:5) albo ukryj/usuń pozycje w panelu.
+Przy starcie serwer jednorazowo dopisuje nowe produkty startowe do istniejącej bazy (`syncSeed` w `js/core.js`) — zamówienia
+i stany zostają nietknięte.
 
 ## Co jest w środku
 
@@ -70,22 +69,16 @@ Zamówienie zdejmuje stan magazynu i nalicza użycie kodu. Ceny zawsze liczy ser
 
 ```
 server.mjs         — serwer: pliki + REST API (/api/*) + data/db.json
+index.html         — sklep (siatka, karta produktu, koszyk, kasa)
 admin.html         — panel
+css/e12e.css       — cały wygląd sklepu, koszyka i kasy · css/admin.css — panel · css/fonts.css — fonty panelu
+js/app.js          — sklep: kategorie, karta produktu, animacje przewijania, router
+js/cart.js         — koszyk + 4-krokowa kasa
 js/core.js         — wspólna logika (ceny, rabaty, stany, statystyki, CSV) — działa w Node i w przeglądarce
 js/api.js          — klient API z automatycznym trybem lokalnym
-js/cart.js         — koszyk + kasa
+js/products.js     — katalog startowy i kategorie
 js/admin.js        — panel
-js/app.js           — sklep (przymierzalnia, wybór modelu/rozmiaru, kolekcja, pasek „do koszyka” na mobile)
-js/viewer.js        — przymierzalnia: scena 3D + budowanie bluzy na lalce
-js/hero.js          — czaszka 3D w hero
-js/boxes.js         — lalki w trumienkach (jeden wspólny renderer + jedna lalka)
-js/celebrate.js     — animacja po zakupie (pudełko wysyłkowe)
-tools/bake.html     — wypiekanie małych modeli bluz do pudełek
-js/products.js      — katalog startowy + opis bluz do 3D
-css/main.css        — wygląd sklepu
-css/shop.css       — koszyk + kasa · css/admin.css — panel · css/celebrate.css — animacja po zakupie
-
-Nieużywane po redesignie (można usunąć): css/base.css, css/ona.css, css/on.css, js/doll.js, js/coin.js.
+tools/stock.py     — generator przykładowych grafik produktów
 ```
 
 ## Przed produkcją

@@ -1,4 +1,4 @@
-// dead12 — wspólna logika sklepu (przeglądarka + serwer Node).
+// e12e — wspólna logika sklepu (przeglądarka + serwer Node).
 // Czyste funkcje na obiekcie `db`. Ceny liczone zawsze tutaj — klient nie decyduje o kwocie.
 import { PRODUCTS } from './products.js';
 
@@ -20,7 +20,7 @@ export const DEFAULT_SETTINGS = {
   shipping: [
     { id: 'inpost', name: { ona: 'paczkomat inpost', on: 'InPost Paczkomat' }, price: 14.99, eta: '1–2 dni', locker: true },
     { id: 'dpd', name: { ona: 'kurier dpd', on: 'Kurier DPD' }, price: 19.99, eta: '1–2 dni' },
-    { id: 'express', name: { ona: 'trumna ekspres', on: 'Kurier premium 24 h' }, price: 29.99, eta: '24 h', noFree: true },
+    { id: 'express', name: { ona: 'kurier ekspres 24 h', on: 'Kurier premium 24 h' }, price: 29.99, eta: '24 h', noFree: true },
   ],
   payments: [
     { id: 'blik', name: { ona: 'blik', on: 'BLIK' }, fee: 0, instant: true },
@@ -35,6 +35,7 @@ const DEFAULT_STOCK = { XS: 6, S: 14, M: 20, L: 18, XL: 9, XXL: 3 };
 export function seedDB() {
   return {
     version: 1,
+    seedV: SEED_V,
     seq: 1000,
     products: PRODUCTS.map((p, i) => ({
       ...structuredClone(p),
@@ -44,20 +45,44 @@ export function seedDB() {
     })),
     orders: [],
     discounts: [
-      { code: 'ZZAGROBU', type: 'percent', value: 15, minOrder: 0, limit: 0, used: 0, mode: 'all', expires: null, active: true, note: 'kod startowy drop 01' },
+      { code: 'WELCOME15', type: 'percent', value: 15, minOrder: 0, limit: 0, used: 0, mode: 'all', expires: null, active: true, note: 'kod startowy' },
       { code: 'BUSINESS12', type: 'amount', value: 40, minOrder: 200, limit: 0, used: 0, mode: 'all', expires: null, active: true, note: '−40 zł od 200 zł' },
-      { code: 'DARMOWATRUMNA', type: 'ship', value: 0, minOrder: 0, limit: 0, used: 0, mode: 'all', expires: null, active: true, note: 'darmowa dostawa' },
-      { code: 'ZOMBIE10', type: 'percent', value: 10, minOrder: 0, limit: 100, used: 0, mode: 'all', expires: null, active: true, note: '100 użyć' },
+      { code: 'FREESHIP', type: 'ship', value: 0, minOrder: 0, limit: 0, used: 0, mode: 'all', expires: null, active: true, note: 'darmowa dostawa' },
+      { code: 'E12E10', type: 'percent', value: 10, minOrder: 0, limit: 100, used: 0, mode: 'all', expires: null, active: true, note: '100 użyć' },
     ],
     settings: structuredClone(DEFAULT_SETTINGS),
   };
+}
+
+/* ---------- jednorazowa aktualizacja katalogu w istniejącej bazie ----------
+   v2 (e12e): neutralne nazwy/opisy produktów startowych, kategorie, nowe produkty przykładowe. v3: jeansy palm flare + galerie.
+   Zamówienia, stany i kody rabatowe zostają nietknięte. Zwraca true, jeśli coś zmieniło. */
+export const SEED_V = 3;
+export function syncSeed(db) {
+  if ((db.seedV || 1) >= SEED_V) return false;
+  PRODUCTS.forEach((seed, i) => {
+    const p = db.products.find((x) => x.id === seed.id);
+    if (p) {
+      p.ona = { ...p.ona, ...structuredClone(seed.ona) }; p.on = { ...p.on, name: seed.on.name, ticker: seed.on.ticker };
+      for (const k of ['cat', 'color', 'img', 'img2', 'gallery', 'isNew', 'sample']) if (seed[k] !== undefined) p[k] = seed[k];
+      delete p.garment; delete p.model; p.order = i;
+    } else {
+      db.products.push({ ...structuredClone(seed), active: true, order: i,
+        stock: seed.sizes ? Object.fromEntries(seed.sizes.map((s) => [s, DEFAULT_STOCK[s] ?? 10])) : { [ONE]: 150 } });
+    }
+  });
+  const ex = db.settings?.shipping?.find((m) => m.id === 'express');
+  if (ex && ex.name?.ona === 'trumna ekspres') ex.name.ona = 'kurier ekspres 24 h';
+  db.seedV = SEED_V;
+  return true;
 }
 
 /* ---------- catalog for the storefront ---------- */
 export function publicCatalog(db) {
   return {
     products: db.products.filter((p) => p.active).sort((a, b) => a.order - b.order).map((p) => ({
-      id: p.id, img: p.img, price: p.price, compareAt: p.compareAt || null, sizes: p.sizes, ona: p.ona, on: p.on,
+      id: p.id, img: p.img, img2: p.img2 || null, gallery: p.gallery || [], price: p.price, compareAt: p.compareAt || null, sizes: p.sizes, ona: p.ona, on: p.on,
+      cat: p.cat || 'inne', color: p.color || '', isNew: !!p.isNew, sample: !!p.sample,
       stock: p.stock, // storefront shows "ostatnie sztuki" / "brak"
     })),
     settings: { freeShipFrom: db.settings.freeShipFrom, shipping: db.settings.shipping, payments: db.settings.payments, lowStock: db.settings.lowStock },
@@ -167,7 +192,7 @@ export function createOrder(db, payload, { now = Date.now(), demo = false } = {}
   db.seq = (db.seq || 1000) + 1;
   const status = pay.instant ? 'paid' : 'new';
   const order = {
-    id: 'D12-' + db.seq,
+    id: 'E12-' + db.seq,
     createdAt: new Date(now).toISOString(),
     status,
     mode,
@@ -258,9 +283,9 @@ export function createProduct(db, d = {}) {
   if (!id || db.products.some((p) => p.id === id)) return { ok: false, error: 'id produktu zajęte lub puste' };
   const sizes = d.hasSizes === false ? null : ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
   const p = {
-    id, img: /^[\w./-]+\.(png|jpe?g|webp)$/i.test(d.img || '') ? d.img : 'assets/img/star-pink.png', price: r2(d.price || 99), sizes,
+    id, img: /^[\w./-]+\.(png|jpe?g|webp|svg)$/i.test(d.img || '') ? d.img : 'assets/img/stock/tee-bone.svg', price: r2(d.price || 99), sizes,
     ona: { name: clean(d.name || 'nowa rzecz'), kicker: 'nowość', note: '', desc: '' },
-    on: { ticker: 'D12.' + id.slice(0, 4).toUpperCase(), name: clean(d.name || 'Nowy walor'), sub: 'nowość', desc: '', chg: 0 },
+    cat: d.cat || 'inne', on: { ticker: 'E12.' + id.slice(0, 4).toUpperCase(), name: clean(d.name || 'nowa rzecz'), sub: 'nowość', desc: '', chg: 0 },
     active: false, order: db.products.length, stock: sizes ? Object.fromEntries(sizes.map((s) => [s, 0])) : { [ONE]: 0 },
   };
   db.products.push(p);
