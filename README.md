@@ -21,25 +21,20 @@ Panel pokazuje w lewym dolnym rogu, w jakim trybie działa.
 
 ## Strona
 
-Styl: plain — biel, czerń, Helvetica, dużo powietrza. Róż z metki (fuksja) jako akcent: kropka przy znaku e12e, licznik koszyka,
-podkreślenie aktywnej kategorii, „nowość”, wybrany kolor, najechanie na przycisk „dodaj do koszyka”, pasek darmowej dostawy.
-Strona główna zaczyna się od lookbooku (dwa zdjęcia z modelami). Karta produktu: galeria w pionie (na telefonie przewijana
-w bok z kropkami), kropki kolorów do przełączania wersji, rozwijane „opis” i „dostawa i zwroty”, powiększanie zdjęć (desktop).
-Animacje: przenikanie widoków, miękkie pojawianie się obrazków i kafli, tył produktu po najechaniu, nagłówek zmniejsza się
-i chowa przy przewijaniu, rysowane podkreślenia, koszyk wysuwa się z kolejno wjeżdżającymi pozycjami, znaczek ✓ po zamówieniu.
+Styl: plain (kierunek: findingpure.com) — biel, czerń, Helvetica, drobne wersaliki z rozstrzeleniem. Nagłówek: info/dostawa
+i drop 02 po lewej, znak e12e na środku, koszyk i wyszukiwarka po prawej; kategorie w pionie po lewej za cienką linią.
+Produkty bez teł, nazwy w cudzysłowie; wyprzedane = wyblakłe zdjęcie z napisem. Karta produktu: zdjęcie ze strzałkami (przód/tył),
+obok nazwa, cena, opis, rozmiary jako słowa i czarny przycisk. Sznyt marki: kropka przy znaku e12e i przy „ostatnich sztukach”.
+Ruch subtelny: pojawianie się przy przewijaniu, przenikanie widoków i zdjęć, tył produktu po najechaniu, znaczek ✓ po zamówieniu.
 
-Zdjęcia produktów: `assets/img/p/` (rozjaśnione tło, WebP 1000 px), zdjęcia z modelami: `assets/img/look/`.
-Produkt może mieć `gallery: [...]` — dodatkowe zdjęcia w karcie produktu.
-
-**Tabele rozmiarów** są w `js/products.js` (`SIZE_GUIDE`: jeansy, bluzy i koszulki, dresy i szorty) — wymiary w cm są przykładowe,
-podmień je na wymiary z produkcji. W karcie produktu „tabela rozmiarów” otwiera panel z tabelą dla danej kategorii,
-wszystkie tabele są też na stronie `#/info`.
-
-- `#/` i `#/c/<kategoria>` — lookbook + siatka produktów (kategorie w nagłówku, sortowanie po cenie, wyszukiwarka pod lupą) + kafel drop 02 z odliczaniem
-- `#/info` — dostawa, płatności, zwroty, tabele rozmiarów, kontakt (spis po lewej podświetla bieżącą sekcję)
+- `#/` i `#/c/<kategoria>` — siatka produktów (kategorie z boku, sortowanie po cenie, wyszukiwarka w nagłówku) + kafel drop 02 z odliczaniem
+- `#/info` — dostawa, zwroty, kontakt
 - `#/p/<id>` — karta produktu: przód/tył, rozmiary (kropka = ostatnie sztuki), „dodaj do koszyka” (na telefonie przyklejony do dołu),
   kolor/wysyłka/zwrot i „może też” z podobnymi produktami
 - nowe zamówienia mają numery `E12-…`; domyślne hasło panelu: `e12eadmin`
+
+**Jeansy palm flare** (czarne i różowe) mają własne zdjęcia: `assets/img/p/` (produkt) i `assets/img/look/` (z modelami);
+dodatkowe zdjęcia produktu podaje się w polu `gallery: [...]` — w karcie produktu przewija się je strzałkami.
 
 **Produkty przykładowe.** W katalogu (`js/products.js`) są przykładowe pozycje (`sample: true`) z grafikami w `assets/img/stock/`
 — płaskie ujęcia ubrań generowane skryptem `python3 tools/stock.py`. Służą do podglądu sklepu: podmień `img` / `img2` na prawdziwe

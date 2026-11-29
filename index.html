@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>e12e</title>
-<meta name="description" content="e12e — drop 01. palm flare jeans, bluzy, koszulki, akcesoria.">
+<meta name="description" content="e12e — ubrania. bluzy, koszulki, spodnie, akcesoria.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/e12e.css">
@@ -12,24 +12,25 @@
 <body>
 
 <header class="hd">
+  <nav class="hd-l"><a href="#/info">info / dostawa</a><a href="#/" class="hd-drop">drop 02 — 13.12</a></nav>
   <a class="wm" href="#/" aria-label="e12e — strona główna">e12e</a>
-  <nav class="hd-nav" id="nav" aria-label="Kategorie"></nav>
   <div class="hd-r">
-    <form class="hd-search" id="searchForm" role="search"><input id="search" type="search" placeholder="czego szukasz?" aria-label="Szukaj produktów" autocomplete="off"></form>
-    <button type="button" class="hd-btn" id="searchBtn" aria-label="Szukaj"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg></button>
-    <a href="#/info" class="hd-btn hd-info">info</a>
-    <button type="button" class="hd-cart" id="cartBtn" aria-label="Koszyk">koszyk<b id="cartCount">0</b></button>
+    <button class="hd-cart" id="cartBtn" aria-label="Koszyk">koszyk ( <b id="cartCount">0</b> )</button>
+    <form class="hd-search" id="searchForm" role="search"><input id="search" type="search" placeholder="szukaj" aria-label="Szukaj produktów" autocomplete="off"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg></form>
   </div>
 </header>
 
-<main id="view" tabindex="-1"></main>
+<div class="layout">
+  <nav class="side" id="side" aria-label="Kategorie"></nav>
+  <main id="view" tabindex="-1"></main>
+</div>
 
 <footer class="ft">
-  <div class="ft-top">
-    <p class="ft-wm">e12e</p>
-    <nav><a href="#/info" class="ul">info</a><a href="mailto:kontakt@e12e.pl" class="ul">kontakt</a><a href="#" data-soon class="ul">regulamin</a><a href="https://instagram.com/" target="_blank" rel="noopener" class="ul">instagram</a></nav>
-  </div>
-  <p class="ft-b"><span>© 2026 e12e</span><span>wysyłka 48 h · zwrot 14 dni · blik / karta / przelew</span></p>
+  <span>© 2026 e12e</span>
+  <a href="#/info">info / dostawa</a>
+  <a href="mailto:kontakt@e12e.pl">kontakt</a>
+  <a href="#" data-soon>regulamin</a>
+  <a href="https://instagram.com/" target="_blank" rel="noopener">instagram</a>
 </footer>
 
 <aside class="cart" id="cart" aria-hidden="true" aria-label="Koszyk">

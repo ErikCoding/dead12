@@ -1,6 +1,6 @@
-// e12e — sklep. Biała, minimalna witryna z różowymi akcentami: lookbook + siatka → karta produktu → koszyk → kasa.
-// Trasy w hashu: #/  ·  #/c/<kategoria>  ·  #/p/<id>  ·  #/info
-import { PRODUCTS as SEED, CATEGORIES, LOCKED, SIZE_GUIDE, guideFor } from './products.js';
+// e12e — sklep. Jasna, minimalna witryna: siatka z kategoriami → karta produktu → koszyk → kasa.
+// Trasy w hashu: #/  ·  #/c/<kategoria>  ·  #/p/<id>
+import { PRODUCTS as SEED, CATEGORIES, LOCKED } from './products.js';
 import * as api from './api.js';
 import { initCart } from './cart.js';
 
@@ -60,188 +60,119 @@ function countdown(el) {
   const iv = setInterval(tick, 1000); tick();
 }
 
-/* ============ pomocnicze ============ */
+/* ============ widok: siatka ============ */
 let query = '', sort = 0; // 0 = domyślnie, 1 = cena rosnąco, 2 = cena malejąco
-const SORTS = ['polecane', 'cena rosnąco', 'cena malejąco'];
-const same = (p) => visible().filter((x) => x.ona.name === p.ona.name);
-const SW = { czarny: '#141414', 'róż': '#c23a64', piaskowy: '#cbbfa6', 'kość': '#e8e2d6', oliwkowy: '#6c6a4e', 'sprany szary': '#8b8d89', grafit: '#3b3b3c', rdzawy: '#9a4b2f', naturalny: '#e4dccb' };
-const swatch = (c) => SW[c] || '#d0d0d0';
-const imgsOf = (p) => [thumb(p.img), p.img2, ...(p.gallery || [])].filter(Boolean);
-const img = (src, alt = '', cls = '', lazy = true) => `<img class="fi ${cls}" src="${esc(src)}" alt="${esc(alt)}" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async">`;
-// płynne pojawianie się obrazków po załadowaniu
-document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
-const markLoaded = () => $$('img.fi').forEach((i) => { if (i.complete && i.naturalWidth) i.classList.add('ld'); });
+const SORTS = ['domyślnie', 'cena ↑', 'cena ↓'];
+// ta sama nazwa w kilku kolorach → dopisujemy kolor
+const label = (p) => (visible().filter((x) => x.ona.name === p.ona.name).length > 1 && p.color ? `${p.ona.name} / ${p.color}` : p.ona.name);
+const q = (s) => `“${esc(s)}”`;
 
-/* ============ nawigacja kategorii (w nagłówku) ============ */
-function renderNav() {
-  const all = visible(), r = parse();
-  const cats = CATEGORIES.filter((c) => all.some((p) => p.cat === c));
-  const cur = r.cat || (r.product ? byId(r.product)?.cat : null);
-  $('#nav').innerHTML = `<a href="#/" class="${!cur && !r.info ? 'on' : ''}">wszystko</a>${cats.map((c) => `<a href="#/c/${c}" class="${cur === c ? 'on' : ''}">${c}</a>`).join('')}`;
-}
-
-/* ============ widok: sklep ============ */
 function tile(p, i) {
-  const l = left(p), sib = same(p);
-  const tag = l <= 0 ? 'wyprzedane' : p.isNew ? 'nowość' : p.compareAt ? 'promocja' : '';
+  const l = left(p);
   return `<a class="tile rv${l <= 0 ? ' sold' : ''}${p.img2 ? ' has2' : ''}" href="#/p/${esc(p.id)}">
     <span class="t-img">
-      ${img(thumb(p.img), p.ona.name, 't-a', i > 3)}
-      ${p.img2 ? img(p.img2, '', 't-b') : ''}
-      ${tag ? `<i class="t-tag${tag === 'wyprzedane' ? ' out' : ''}">${tag}</i>` : ''}
+      <img class="t-a" src="${esc(thumb(p.img))}" alt="${esc(label(p))}" ${i < 8 ? '' : 'loading="lazy"'} decoding="async">
+      ${p.img2 ? `<img class="t-b" src="${esc(p.img2)}" alt="" loading="lazy" decoding="async">` : ''}
+      ${l <= 0 ? '<i class="t-sold">wyprzedane</i>' : ''}
     </span>
-    <span class="t-meta">
-      <b>${esc(p.ona.name)}</b>
-      <span class="t-p">${p.compareAt ? `<s>${fmt(p.compareAt)}</s>` : ''}${fmt(p.price)}</span>
-      <span class="t-c">${sib.length > 1 ? sib.map((x) => `<i style="--c:${swatch(x.color)}" class="${x.id === p.id ? 'on' : ''}"></i>`).join('') : ''}${esc(p.color || '')}</span>
-    </span>
+    <span class="t-meta"><b>${q(label(p))}</b><span class="t-p">${p.compareAt ? `<s>${fmt(p.compareAt)}</s>` : ''}${fmt(p.price)}</span></span>
   </a>`;
 }
 
-const PALM = '<svg class="palm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 9.2c-.2 4.4.4 8.6 2 12.6l-1.4.4C11.6 18.2 11 14 11.2 9.3z"/><path d="M12 9.6C9.6 6.8 6.4 6 3 7.4c2.6-.3 5 .6 6.6 2.4C7 9.4 4.6 10.6 3 13c2.2-1.6 5-2.4 8.2-2.4z"/><path d="M12.2 9.4c1.6-3.4 4.8-5 8.8-4.4-2.6.5-4.6 1.8-5.8 3.6 2.8-.6 5.4.2 7.8 2.4-2.6-1-5.4-1.2-8.6-.4z"/><path d="M11.6 9.4C11 6.6 9.2 4.4 6 3c2.4.2 4.4 1.4 5.6 3.2.4-2 1.6-3.8 3.8-5-1.4 1.6-2.2 3.6-2.4 6.2z"/></svg>';
-const split = (w) => [...w].map((ch, i) => `<span style="--i:${i}">${ch}</span>`).join('');
-function hero() {
-  return `<section class="hero" id="hero">
-    <h1 class="hw hw-1" aria-label="palm flare"><span class="hw-in" aria-hidden="true">${split('palm')}</span></h1>
-    <a class="hi hi-1 rv" href="#/p/jeans-black" aria-label="palm flare jeans — czarne">
-      ${img('assets/img/look/look-2.webp', 'palm flare jeans — tył z palmami', 'hi-a', false)}<img class="fi hi-b" src="assets/img/p/jeans-duo-back.webp" alt="" decoding="async">
-      <span class="hi-cap">01 — tył</span></a>
-    <span class="badge" aria-hidden="true"><svg viewBox="0 0 100 100"><defs><path id="bc" d="M50 50m-38 0a38 38 0 1 1 76 0a38 38 0 1 1-76 0"/></defs><text><textPath href="#bc" textLength="238" lengthAdjust="spacing">palm flare · drop 01 · e12e · </textPath></text></svg>${PALM}</span>
-    <a class="hi hi-2 rv" href="#/p/jeans-pink" aria-label="palm flare jeans — różowe">
-      ${img('assets/img/look/look-1.webp', 'palm flare jeans — czarne i różowe', 'hi-a', false)}<img class="fi hi-b" src="assets/img/p/jeans-duo-front.webp" alt="" decoding="async">
-      <span class="hi-cap">02 — przód</span></a>
-    <p class="hw hw-2" aria-hidden="true"><span class="hw-in">${split('flare')}</span></p>
-  </section>`;
+function renderSide() {
+  const all = visible(), r = parse();
+  const cats = CATEGORIES.filter((c) => all.some((p) => p.cat === c));
+  const cur = r.cat || (r.product ? byId(r.product)?.cat : null);
+  $('#side').innerHTML = `<a href="#/" class="${!cur && !r.info ? 'on' : ''}">wszystko</a>${cats.map((c) => `<a href="#/c/${c}" class="${cur === c ? 'on' : ''}">${c}</a>`).join('')}`;
 }
 
 function renderGrid(cat, instant) {
   const all = visible();
   if (cat && !CATEGORIES.includes(cat)) cat = null;
   let list = cat ? all.filter((p) => p.cat === cat) : all;
-  if (query) list = list.filter((p) => (p.ona.name + ' ' + p.ona.kicker + ' ' + (p.cat || '') + ' ' + (p.color || '')).toLowerCase().includes(query));
+  if (query) list = list.filter((p) => (label(p) + ' ' + p.ona.kicker + ' ' + (p.cat || '')).toLowerCase().includes(query));
   if (sort) list = [...list].sort((a, b) => (sort === 1 ? a.price - b.price : b.price - a.price));
   document.title = cat ? `${cat} — e12e` : 'e12e';
-  const home = !cat && !query;
   $('#view').innerHTML = `
-    ${home ? hero() : ''}
     <section class="shop">
-      <div class="sec">
-        <h2>${query ? `szukasz: „${esc(query)}”` : esc(cat || 'wszystko')}<sup>${list.length}</sup></h2>
-        <button type="button" class="sortbtn" id="sortBtn"><span>sortuj</span> ${SORTS[sort]}</button>
-      </div>
+      <div class="tools"><button type="button" class="sortbtn" id="sortBtn">sortuj: ${SORTS[sort]} +</button></div>
       ${list.length ? `<div class="grid">
         ${list.map(tile).join('')}
-        ${home ? `<div class="tile soon rv"><span class="t-img"><span class="soon-in"><b>drop 02</b><span data-cd></span></span></span>
-          <span class="t-meta"><b>wkrótce</b><span class="t-p">13.12</span></span></div>` : ''}
-      </div>` : `<p class="empty">nic tu nie ma. <a href="#/" class="ul" id="clearQ">pokaż wszystko</a></p>`}
+        ${!cat && !query ? `<div class="tile soon rv">
+          <span class="t-img"><span class="soon-in"><b>drop 02</b><span data-cd></span></span></span>
+          <span class="t-meta"><b>${q('wkrótce')}</b><span class="t-p">13.12</span></span>
+        </div>` : ''}
+      </div>` : `<p class="empty">nic nie pasuje do „${esc(query)}”.</p>`}
     </section>`;
   countdown($('[data-cd]'));
   reveal($('#view'), instant);
-  markLoaded();
-  requestAnimationFrame(() => $('#hero')?.classList.add('go'));
 }
 
 /* ============ widok: info ============ */
-function sizeTable(key) {
-  const g = SIZE_GUIDE[key]; if (!g) return '';
-  return `<div class="st"><p class="st-t">${esc(g.title)}</p>
-    <div class="st-wrap"><table><thead><tr>${g.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
-    <tbody>${g.rows.map((r) => `<tr>${r.map((v, i) => `<td>${i ? String(v).replace('.', ',') : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="st-n">${esc(g.note)} wymiary w cm, mierzone na płasko, ±1 cm.</p></div>`;
-}
-
 function renderInfo() {
-  document.title = 'info — e12e';
+  document.title = 'info / dostawa — e12e';
   const st = CATALOG.settings || {};
-  const ship = (st.shipping || []).map((m) => `<li><span>${esc(m.name?.ona || m.id)}<small>${esc(m.eta?.ona || m.eta || '')}</small></span><span>${fmt(m.price)}</span></li>`).join('');
-  const pay = (st.payments || []).map((m) => `<li><span>${esc(m.name?.ona || m.name || m.id)}</span><span>${m.fee ? '+ ' + fmt(m.fee) : 'bez opłat'}</span></li>`).join('');
-  const sec = [['dostawa', 'dostawa'], ['platnosci', 'płatności'], ['zwroty', 'zwroty'], ['rozmiary', 'tabela rozmiarów'], ['kontakt', 'kontakt']];
+  const ship = (st.shipping || []).map((m) => `<li><span>${esc(m.name?.ona || m.id)}</span><span>${fmt(m.price)}</span></li>`).join('');
   $('#view').innerHTML = `
-    <section class="info">
-      <aside class="info-nav rv"><h1>info</h1>${sec.map(([id, t]) => `<a href="#/info" data-to="${id}">${t}</a>`).join('')}</aside>
-      <div class="info-body">
-        <article id="i-dostawa" class="rv"><h2>dostawa</h2>
-          <p>wysyłamy w ciągu 48 h od zaksięgowania płatności (dni robocze). darmowa dostawa od ${fmt(st.freeShipFrom || 300)}. numer przesyłki dostaniesz mailem.</p>
-          ${ship ? `<ul class="info-list">${ship}</ul>` : ''}</article>
-        <article id="i-platnosci" class="rv"><h2>płatności</h2>
-          <p>blik, karta, szybki przelew albo za pobraniem.</p>${pay ? `<ul class="info-list">${pay}</ul>` : ''}</article>
-        <article id="i-zwroty" class="rv"><h2>zwroty</h2>
-          <p>masz 14 dni na zwrot bez podawania przyczyny. rzeczy muszą być nienoszone, nieprane i z metkami. napisz do nas z numerem zamówienia — odeślemy instrukcję. pieniądze wracają w ciągu 14 dni od odebrania paczki.</p></article>
-        <article id="i-rozmiary" class="rv"><h2>tabela rozmiarów</h2>
-          <p>wszystkie wymiary podajemy w centymetrach, mierzone na płasko. porównaj je z rzeczą, która dobrze na tobie leży.</p>
-          ${sizeTable('jeansy')}${sizeTable('gora')}${sizeTable('spodnie')}</article>
-        <article id="i-kontakt" class="rv"><h2>kontakt</h2>
-          <p><a href="mailto:kontakt@e12e.pl" class="ul">kontakt@e12e.pl</a> — odpisujemy w ciągu 24 h w dni robocze.</p></article>
-      </div>
+    <section class="info rv">
+      <h1>info / dostawa</h1>
+      <p>wysyłamy w ciągu 48 h od zaksięgowania płatności. darmowa dostawa od ${fmt(st.freeShipFrom || 300)}.</p>
+      ${ship ? `<ul class="info-list">${ship}</ul>` : ''}
+      <h2>zwroty</h2>
+      <p>masz 14 dni na zwrot bez podawania przyczyny. rzeczy muszą być nienoszone i z metkami.</p>
+      <h2>kontakt</h2>
+      <p><a href="mailto:kontakt@e12e.pl">kontakt@e12e.pl</a></p>
     </section>`;
   reveal($('#view'));
-  const io2 = new IntersectionObserver((ens) => ens.forEach((en) => { if (en.isIntersecting) $$('.info-nav a').forEach((a) => a.classList.toggle('on', 'i-' + a.dataset.to === en.target.id)); }), { rootMargin: '-30% 0px -60% 0px' });
-  $$('.info-body article').forEach((a) => io2.observe(a));
-  if (infoJump) { const t = infoJump; infoJump = null; setTimeout(() => $('#i-' + t)?.scrollIntoView({ behavior: 'smooth' }), 250); }
-}
-let infoJump = null;
-
-/* ============ panel: tabela rozmiarów ============ */
-function openGuide(key) {
-  const d = document.createElement('div');
-  d.className = 'guide'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'tabela rozmiarów');
-  d.innerHTML = `<div class="g-bg"></div><div class="g-panel"><div class="g-head"><p>tabela rozmiarów</p><button type="button" class="g-x" aria-label="zamknij">×</button></div>
-    <div class="g-body">${sizeTable(key)}
-      <div class="g-how"><p class="st-t">jak mierzyć</p><p>połóż na płasko dobrze dopasowaną rzecz i zmierz: pas — prosto od krawędzi do krawędzi ×2, biodra — 18 cm poniżej pasa, nogawka — od kroku do dołu.</p></div>
-      <a href="#/info" class="ul g-all" data-to="rozmiary">wszystkie tabele →</a></div></div>`;
-  const close = () => { d.classList.remove('open'); document.documentElement.classList.remove('lock'); removeEventListener('keydown', key2); setTimeout(() => d.remove(), 500); };
-  const key2 = (e) => { if (e.key === 'Escape') close(); };
-  d.addEventListener('click', (e) => { if (e.target.closest('.g-bg, .g-x')) close(); if (e.target.closest('.g-all')) { infoJump = 'rozmiary'; close(); } });
-  addEventListener('keydown', key2);
-  document.body.appendChild(d); document.documentElement.classList.add('lock');
-  requestAnimationFrame(() => d.classList.add('open'));
 }
 
 /* ============ widok: produkt ============ */
-let current = null, chosen = null, addedT;
+let current = null, chosen = null, addedT, imgIdx = 0;
 
 function renderProduct(id, instant) {
   const p = byId(id);
   if (!p || p.hidden) { location.replace('#/'); return; }
-  current = p; chosen = null;
-  document.title = `${p.ona.name} — ${p.color} — e12e`;
-  const l = left(p), imgs = imgsOf(p), sib = same(p);
-  const sizes = p.sizes ? `<div class="pd-sizes${p.sizes.length === 5 ? ' five' : ''}" role="radiogroup" aria-label="rozmiar">${p.sizes.map((s) => {
+  current = p; chosen = null; imgIdx = 0;
+  document.title = `${label(p)} — e12e`;
+  const l = left(p);
+  const imgs = [thumb(p.img), p.img2, ...(p.gallery || [])].filter(Boolean);
+  const sizes = p.sizes ? `<div class="pd-sizes" role="radiogroup" aria-label="rozmiar">${p.sizes.map((s) => {
     const n = left(p, s);
     return `<button type="button" role="radio" aria-checked="false" data-size="${s}" ${n <= 0 ? 'disabled' : ''}>${s}${n > 0 && n <= low() ? '<i title="ostatnie sztuki"></i>' : ''}</button>`;
   }).join('')}</div>` : '';
-  const more = visible().filter((x) => x.id !== p.id && x.cat === p.cat).concat(visible().filter((x) => x.cat !== p.cat)).slice(0, 4);
   $('#view').innerHTML = `
     <section class="pdp">
-      <div class="pd-gal${imgs.length % 2 ? ' odd' : ''}" id="gal">${imgs.map((src, i) => `<button type="button" class="pd-shot${/\/look\//.test(src) ? ' look' : ''}" data-zoom="${i}" aria-label="powiększ zdjęcie ${i + 1}">${img(src, `${p.ona.name} — zdjęcie ${i + 1}`, '', i > 1)}</button>`).join('')}</div>
-      <p class="pd-dots" aria-hidden="true">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</p>
-      <aside class="pd-info">
-        <p class="pd-crumbs"><a href="#/" class="ul">e12e</a> / <a href="#/c/${esc(p.cat)}" class="ul">${esc(p.cat)}</a></p>
-        <h1>${esc(p.ona.name)}</h1>
-        <p class="pd-price">${p.compareAt ? `<s>${fmt(p.compareAt)}</s>` : ''}${fmt(p.price)}</p>
-        <div class="pd-color"><span>kolor — ${esc(p.color || '')}</span>${sib.length > 1 ? `<span class="sw">${sib.map((x) => `<a href="#/p/${esc(x.id)}" class="${x.id === p.id ? 'on' : ''}" style="--c:${swatch(x.color)}" aria-label="${esc(x.color)}" title="${esc(x.color)}"></a>`).join('')}</span>` : ''}</div>
-        ${p.sizes ? `<div class="pd-lbl"><span>rozmiar <em id="pdSel"></em></span>${guideFor(p.cat) ? `<button type="button" class="ul" id="guideBtn">tabela rozmiarów</button>` : ''}</div>${sizes}` : '<div class="pd-lbl"><span>rozmiar uniwersalny</span></div>'}
-        <button type="button" class="pd-add${!p.sizes && l > 0 ? ' ready' : ''}" id="pdAdd" ${l <= 0 ? 'disabled' : ''}><span>${l <= 0 ? 'wyprzedane' : p.sizes ? 'wybierz rozmiar' : 'dodaj do koszyka'}</span></button>
-        <p class="pd-note">${l > 0 && l <= low() * 2 ? '<i></i>zostało kilka sztuk · ' : ''}wysyłka w 48 h</p>
-        <div class="acc">
-          <details open><summary>opis</summary><div><p>${esc(p.ona.desc || '')}</p><p class="mute">${esc(p.ona.kicker || '')}</p></div></details>
-          <details><summary>dostawa i zwroty</summary><div><p>wysyłka w 48 h · darmowa od ${fmt(CATALOG.settings?.freeShipFrom || 300)}. zwrot 14 dni.</p></div></details>
+      <div class="pd-media">
+        <div class="pd-stage" id="pdStage">${imgs.map((src, i) => `<img class="pd-img${i ? '' : ' on'}" data-i="${i}" src="${esc(src)}" alt="${esc(label(p))}${i ? ' — tył' : ''}">`).join('')}
+          ${imgs.length > 1 ? '<button type="button" class="pd-arr prev" data-step="-1" aria-label="poprzednie zdjęcie">‹</button><button type="button" class="pd-arr next" data-step="1" aria-label="następne zdjęcie">›</button>' : ''}
         </div>
-      </aside>
-    </section>
-    ${more.length ? `<section class="shop more"><div class="sec"><h2>może też</h2></div><div class="grid">${more.map(tile).join('')}</div></section>` : ''}`;
+        ${imgs.length > 1 ? `<p class="pd-count"><span id="pdIdx">1</span> / ${imgs.length}</p>` : ''}
+      </div>
+      <div class="pd-info">
+        <h1>${q(label(p))}</h1>
+        <p class="pd-price">${p.compareAt ? `<s>${fmt(p.compareAt)}</s>` : ''}${fmt(p.price)}</p>
+        <div class="pd-txt">
+          <p>${esc(p.ona.desc || '')}</p>
+          <p>${esc(p.ona.kicker || '')}.<br>wysyłka 48 h · darmowa od ${fmt(CATALOG.settings?.freeShipFrom || 300)}.<br>zwrot 14 dni.</p>
+        </div>
+        ${p.sizes ? `<p class="pd-lbl">wybierz rozmiar</p>${sizes}` : '<p class="pd-lbl">rozmiar uniwersalny</p>'}
+        <button type="button" class="pd-add${!p.sizes && l > 0 ? ' ready' : ''}" id="pdAdd" ${l <= 0 ? 'disabled' : ''}><span>${l <= 0 ? 'wyprzedane' : 'dodaj do koszyka'}</span></button>
+      </div>
+    </section>`;
   reveal($('#view'), instant);
-  markLoaded();
-  // kropki galerii na telefonie (poziome przewijanie)
-  const gal = $('#gal');
-  gal.addEventListener('scroll', () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); $$('.pd-dots i').forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
+}
+
+function showImg(i) {
+  const n = $$('.pd-img').length; if (!n) return;
+  imgIdx = (i + n) % n;
+  $$('.pd-img').forEach((im) => im.classList.toggle('on', +im.dataset.i === imgIdx));
+  const c = $('#pdIdx'); if (c) c.textContent = imgIdx + 1;
 }
 
 function pickSize(s) {
   chosen = s;
   $$('.pd-sizes button').forEach((b) => { const on = b.dataset.size === s; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
-  const sel = $('#pdSel'); if (sel) sel.textContent = '— ' + s;
-  const b = $('#pdAdd'); b.classList.remove('done'); b.querySelector('span').textContent = `dodaj do koszyka — ${s}`; b.classList.add('ready');
+  const b = $('#pdAdd'); b.classList.remove('done'); b.querySelector('span').textContent = 'dodaj do koszyka'; b.classList.add('ready');
 }
 
 function addCurrent() {
@@ -250,66 +181,40 @@ function addCurrent() {
   if (p.sizes && !chosen) { sz.classList.remove('nudge'); void sz.offsetWidth; sz.classList.add('nudge'); return; }
   if (left(p, chosen) <= 0) return toast('tego rozmiaru już nie ma');
   cart.add(p.id, chosen);
-  const b = $('#pdAdd'), span = b.querySelector('span'), label = span.textContent;
-  b.classList.add('done'); span.textContent = 'dodano do koszyka';
-  clearTimeout(addedT); addedT = setTimeout(() => { if (b.isConnected) { b.classList.remove('done'); span.textContent = label; } }, 1700);
-  toast(`${p.ona.name} · ${p.color}${chosen ? ' · ' + chosen : ''}`, { label: 'koszyk', fn: () => cart.open(true) });
-}
-
-/* ============ powiększenie zdjęcia ============ */
-function zoom(i) {
-  const imgs = imgsOf(current); let k = i;
-  const z = document.createElement('div');
-  z.className = 'zoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', 'zdjęcie');
-  z.innerHTML = `<img alt=""><button type="button" class="z-x" aria-label="zamknij">zamknij</button>${imgs.length > 1 ? '<button type="button" class="z-n prev" aria-label="poprzednie">←</button><button type="button" class="z-n next" aria-label="następne">→</button>' : ''}<p class="z-c"></p>`;
-  const show = () => { const im = z.querySelector('img'); im.classList.remove('ld'); im.src = imgs[k]; im.onload = () => im.classList.add('ld'); z.querySelector('.z-c').textContent = `${k + 1} / ${imgs.length}`; };
-  const close = () => { z.classList.remove('open'); document.documentElement.classList.remove('lock'); removeEventListener('keydown', key); setTimeout(() => z.remove(), 350); };
-  const key = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') { k = (k + 1) % imgs.length; show(); } if (e.key === 'ArrowLeft') { k = (k - 1 + imgs.length) % imgs.length; show(); } };
-  z.addEventListener('click', (e) => {
-    const n = e.target.closest('.z-n'); if (n) { k = (k + (n.classList.contains('next') ? 1 : -1) + imgs.length) % imgs.length; return show(); }
-    close();
-  });
-  addEventListener('keydown', key);
-  document.body.appendChild(z); show();
-  document.documentElement.classList.add('lock');
-  requestAnimationFrame(() => z.classList.add('open'));
+  const b = $('#pdAdd'), span = b.querySelector('span');
+  b.classList.add('done'); span.textContent = 'dodano';
+  clearTimeout(addedT); addedT = setTimeout(() => { if (b.isConnected) { b.classList.remove('done'); span.textContent = 'dodaj do koszyka'; } }, 1600);
+  toast(`${label(p)}${chosen ? ' · ' + chosen : ''} w koszyku`, { label: 'zobacz', fn: () => cart.open(true) });
 }
 
 /* ============ zdarzenia ============ */
 $('#view').addEventListener('click', (e) => {
   const s = e.target.closest('.pd-sizes button'); if (s && !s.disabled) return pickSize(s.dataset.size);
   if (e.target.closest('#pdAdd')) return addCurrent();
-  const z = e.target.closest('[data-zoom]'); if (z && matchMedia('(min-width:761px)').matches) return zoom(+z.dataset.zoom);
-  if (e.target.closest('#heroDown')) return $('.shop')?.scrollIntoView({ behavior: 'smooth' });
-  if (e.target.closest('#guideBtn')) return openGuide(guideFor(current?.cat));
-  const to = e.target.closest('.info-nav a'); if (to) { e.preventDefault(); return $('#i-' + to.dataset.to)?.scrollIntoView({ behavior: 'smooth' }); }
-  if (e.target.closest('#sortBtn')) { sort = (sort + 1) % SORTS.length; return renderGrid(parse().cat, true); }
-  if (e.target.closest('#clearQ')) { query = ''; $('#search').value = ''; document.body.classList.remove('searching'); }
+  const a = e.target.closest('.pd-arr'); if (a) return showImg(imgIdx + +a.dataset.step);
+  if (e.target.closest('#sortBtn')) { sort = (sort + 1) % SORTS.length; renderGrid(parse().cat, true); }
 });
-document.addEventListener('click', (e) => { if (e.target.closest('[data-soon]')) { e.preventDefault(); toast('wkrótce'); } });
-
-// wyszukiwarka: ikona rozwija pole
-$('#searchBtn').addEventListener('click', () => {
-  const on = document.body.classList.toggle('searching');
-  if (on) setTimeout(() => $('#search').focus(), 60); else if (!$('#search').value) { query = ''; }
-});
+addEventListener('keydown', (e) => { if (document.body.dataset.view === 'product' && !document.documentElement.classList.contains('lock') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) showImg(imgIdx + (e.key === 'ArrowRight' ? 1 : -1)); });
+// wyszukiwarka w nagłówku
 let qT;
 $('#search').addEventListener('input', (e) => {
   clearTimeout(qT);
-  qT = setTimeout(() => { query = e.target.value.trim().toLowerCase(); if (document.body.dataset.view !== 'grid' || parse().cat) location.hash = '#/'; else renderGrid(null, true); }, 180);
+  qT = setTimeout(() => { query = e.target.value.trim().toLowerCase(); if (document.body.dataset.view !== 'grid') location.hash = '#/'; else renderGrid(parse().cat, true); }, 160);
 });
-$('#search').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.value = ''; query = ''; document.body.classList.remove('searching'); if (document.body.dataset.view === 'grid') renderGrid(parse().cat, true); } });
 $('#searchForm').addEventListener('submit', (e) => { e.preventDefault(); $('#search').blur(); });
+document.addEventListener('click', (e) => { if (e.target.closest('[data-soon]')) { e.preventDefault(); toast('wkrótce'); } });
 
-// nagłówek: kompaktowy po przewinięciu, chowa się przy przewijaniu w dół
+// nagłówek chowa się przy przewijaniu w dół, wraca przy przewijaniu w górę
 let lastY = 0;
 addEventListener('scroll', () => {
   const y = scrollY;
-  document.body.classList.toggle('scrolled', y > 10);
-  if (y > 220 && y > lastY + 4 && !document.body.classList.contains('searching')) document.body.classList.add('hd-hide');
-  else if (y < lastY - 4 || y < 220) document.body.classList.remove('hd-hide');
+  document.body.classList.toggle('hd-hide', y > 160 && y > lastY + 2);
+  if (y < lastY - 2 || y < 160) document.body.classList.remove('hd-hide');
+  document.body.classList.toggle('scrolled', y > 8);
   lastY = y;
 }, { passive: true });
+
+// zegar w nagłówku
 
 /* ============ router ============ */
 function parse() {
@@ -320,7 +225,7 @@ function render(instant) {
   const r = parse();
   if (r.product) renderProduct(r.product, instant); else if (r.info) renderInfo(); else renderGrid(r.cat, instant);
   document.body.dataset.view = r.product ? 'product' : r.info ? 'info' : 'grid';
-  renderNav();
+  renderSide();
 }
 function route() {
   const v = $('#view'), toShop = !parse().product && !parse().info && document.body.dataset.view === 'grid';
